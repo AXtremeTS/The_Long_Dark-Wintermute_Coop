@@ -53,6 +53,7 @@ internal static class Install {
     }
     public static void Run(string game,Action<string> report){
         ValidateGame(game);
+        RequireClosed(game);
         var root=Root(game);
         var dst=Client(game);
         var cache=Path.Combine(root,"downloads");
@@ -106,14 +107,18 @@ internal static class Install {
         File.WriteAllText(Path.Combine(dst,"installed"),ClientVersion);
         report("Installed. First launch builds local game bindings.");
     }
-    public static Process Start(string game,bool test){
-        ValidateGame(game);
-        string dst=Client(game);
-        string exe=Path.Combine(dst,"tld.exe");
+    internal static void RequireClosed(string game){
+        string exe=Path.Combine(Client(game),"tld.exe");
         foreach(var process in Process.GetProcessesByName("tld")){
             string path=null;try{path=process.MainModule.FileName;}catch{}
             if(String.Equals(path,exe,StringComparison.OrdinalIgnoreCase))throw new IOException("This client is already running.");
         }
+    }
+    public static Process Start(string game,bool test){
+        ValidateGame(game);
+        string dst=Client(game);
+        string exe=Path.Combine(dst,"tld.exe");
+        RequireClosed(game);
         string fx=Path.Combine(dst,"dotnet");
         string args="--melonloader.hostfxr \""+Path.Combine(fx,"host","fxr","6.0.36","hostfxr.dll")+"\" -logFile client.log";
         if(test)args+=" -batchmode -nographics";

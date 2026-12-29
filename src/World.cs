@@ -13,13 +13,15 @@ public sealed class Pose {
     public float Z {get;set;}
     public float Yaw {get;set;}
     public float Pitch {get;set;}
+    public double Sample {get;set;}
+    public bool Busy {get;set;}
     public bool Hidden {get;set;}
     public bool Crouched {get;set;}
     public long Tick {get;set;}
     public Pose(string scene,float x,float y,float z,float yaw,bool hidden,bool crouched,long tick){
         Scene=scene;X=x;Y=y;Z=z;Yaw=yaw;Hidden=hidden;Crouched=crouched;Tick=tick;
     }
-    public bool Valid => Scene!=null && Scene.Length<=150 && float.IsFinite(X+Y+Z+Yaw+Pitch) && Math.Abs(Pitch)<=90 &&
+    public bool Valid => Scene!=null && Scene.Length<=150 && double.IsFinite(Sample) && float.IsFinite(X+Y+Z+Yaw+Pitch) && Math.Abs(Pitch)<=90 &&
         Math.Max(Math.Max(Math.Abs(X),Math.Abs(Y)),Math.Abs(Z))<100000;
     public float Distance(Pose p)=>Scene!=p.Scene?float.PositiveInfinity:
         MathF.Sqrt(MathF.Pow(X-p.X,2)+MathF.Pow(Y-p.Y,2)+MathF.Pow(Z-p.Z,2));

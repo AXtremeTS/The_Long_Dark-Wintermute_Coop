@@ -22,11 +22,9 @@ public sealed partial class Mod {
     static void DialogueStart(DialogueModeRigFP __instance){
         self.dialogue=__instance.m_NPC_MissionId ?? __instance.name;
         self.choiceIndex=0;
-        self.bodies?.Hide();
     }
     static void DialogueEnd(){
         self.dialogue=null;self.decisions.Clear();
-        self.showAfter=self.world.Now+1;
     }
     static bool Choose(int __0){
         if(self.replay)return true;
@@ -66,7 +64,7 @@ public sealed partial class Mod {
         if(waiting==null)return;
         if(!world.Host){state="Waiting for players | return to the host";return;}
         int ready=world.Others.Count(p=>world.Now-world.LastSeen[p.Key]<1.5 &&
-            !p.Value.Hidden && local.Distance(p.Value)<=8);
+            !p.Value.Hidden && !p.Value.Busy && local.Distance(p.Value)<=8);
         state=$"Waiting for players {ready+1}/{world.GuestCount+1} | Esc to cancel";
         if(!target || Input.GetKeyDown(KeyCode.Escape) || local.Scene!=gateScene ||
            Vector3.Distance(GameManager.GetPlayerTransform().position,gateOrigin)>3f ||
@@ -101,7 +99,6 @@ public sealed partial class Mod {
         return false;
     }
     void Talk(NPC npc){
-        bodies.Hide();showAfter=world.Now+1;
         try{replay=true;npc.ProcessInteraction();}finally{replay=false;}
     }
 #endif

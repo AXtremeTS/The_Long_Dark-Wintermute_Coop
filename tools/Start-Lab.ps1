@@ -3,12 +3,16 @@ param([ValidateSet("wintermute","episode5")]$Build="wintermute",
 
  [ValidateRange(-1,2)][int]$Seat=-1,
  [string]$Address='127.0.0.1',
- [Guid]$Campaign=[Guid]::Empty,[switch]$Resume,[switch]$Menu,
+ [Guid]$Campaign=[Guid]::Empty,[switch]$Resume,[switch]$Menu,[switch]$Objects,[switch]$Scripted,
  [ValidateRange(1024,65535)][int]$Port=31854)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $game=Split-Path $root
 $source="$root\lab\$Build"
+if($Scripted){$Objects=$true}
+$env:WMC_GRAPHTEST=if($Scripted){'1'}else{'0'}
+if($Objects -and !($Smoke -and $Story -and $Menu -and $Resume -and $Count -eq 2)){throw "Use -Objects with -Smoke -Story -Menu -Resume -Count 2 and the disposable hangar campaign"}
+$env:WMC_OBJECTTEST=if($Objects){'1'}else{'0'}
 if($Smoke -eq $Play){throw 'Choose either -Smoke or -Play'}
 if(($Play -or $Story) -and $Build -ne 'wintermute'){throw 'Episode 1 only for gameplay tests'}
 if($Play -and $Story){throw "Use -Story only for smoke tests"}
@@ -83,6 +87,12 @@ try {
     Start-Sleep -Milliseconds 500
     foreach($p in $processes){if($p.HasExited){throw "Game process $($p.Id) exited $($p.ExitCode)"}}
     if(@($folders | Where-Object {!(Test-Path "$_\ready.txt")}).Count -eq 0){
+        if($Objects){
+            'stop' | Set-Content "$($folders[0])\stop.txt"
+            if(!$processes[1].WaitForExit(32000) -or !(Select-String -Quiet -SimpleMatch 'Host disconnected. Ending co-op session.' -Path "$($folders[1])\MelonLoader\Latest.log")){throw "Guest did not exit after host loss"}
+            Write-Output 'PASS guest ended after host exit'
+            break
+        }
         Write-Output "PASS $Build x$Count"
         foreach($dst in $folders){'stop' | Set-Content "$dst\stop.txt"}
         break

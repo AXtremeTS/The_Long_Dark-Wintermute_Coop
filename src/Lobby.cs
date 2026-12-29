@@ -19,10 +19,30 @@ public sealed partial class Mod {
     bool CanStart=>world.Host && !launch && world.Connected && world.GuestCount+1==PartySize &&
         readyPlayers.Count==PartySize && roster.Keys.All(readyPlayers.Contains) &&
         world.Others.Count(p=>p.Value.Scene=="menu" && world.Now-world.LastSeen[p.Key]<2)==PartySize-1;
+    bool hostGone;
+    double heartbeat,quitAt;
+    bool SessionEnded(){
+        if(!launch)return false;
+        if(world.Host){
+            if(world.Now>=heartbeat){world.Signal("alive");heartbeat=world.Now+1;}
+            return false;
+        }
+        if(heartbeat==0)heartbeat=world.Now;
+        if(!hostGone&&world.Connected&&world.Now-heartbeat<20)return false;
+        hostGone=true;
+        if(quitAt==0){
+            quitAt=world.Now+3;Log("Host disconnected. Ending co-op session.");
+            bodies.Hide();ClearVotes();saving=null;
+        }
+        Time.timeScale=0;
+        if(world.Now>=quitAt)Application.Quit();
+        return true;
+    }
     void InstallLobby(){
         world.Story+=LobbyMessage;
         world.Departed+=id=>{
             readyPlayers.Remove(id);roster.Remove(id);prepared.Remove(id);
+            if(launch&&!world.Host&&id==0)hostGone=true;
             if(launch&&!released)FailLobby("Player disconnected. Restart the room.");
             if(!launch&&!world.Host && id==0){localReady=false;bestRtt=long.MaxValue;roster.Clear();readyPlayers.Clear();}
         };
@@ -51,6 +71,10 @@ public sealed partial class Mod {
         if(world.Host)world.Signal("cancelStart");
     }
     void LobbyMessage(int peer,Packet p){
+        if(!world.Host&&peer==0){
+            heartbeat=world.Now;
+            if(p.Kind=="story:ended")hostGone=true;
+        }
         if(released)return;
         if(world.Host){
             switch(p.Kind){

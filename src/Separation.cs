@@ -4,9 +4,7 @@ using Il2Cpp;
 using UnityEngine;
 namespace WintermuteCoop;
 public sealed partial class Mod {
-    // Search only once when control returns. Never repeatedly pull a walking
-    // player back into place. Falling back to close-range hiding is safer than
-    // guessing a position on the other side of a wall.
+    // Search only once when control returns.
     void Separate(PlayerManager pm,Transform t,string scene){
         if(world.Host){needSpace=false;return;}
         if(!world.Others.TryGetValue(0,out var host)||host.Scene!=scene||
@@ -32,6 +30,6 @@ public sealed partial class Mod {
             Log("Separated after cinematic at "+floor);
             return;
         }
-        Log("No clear separation point. Near teammates will stay hidden until clear.");
+        Log("No clear separation point. Use normal movement to separate.");
     }
 }

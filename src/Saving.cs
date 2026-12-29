@@ -88,7 +88,7 @@ public sealed partial class Mod {
         checkpoints.Restore(id);
         delivered.Clear();delivered.UnionWith(JsonSerializer.Deserialize<string[]>(File.ReadAllText(receipt)));
 #if wintermute
-        ClearDoors();
+        ClearDoors();ResetObjects();LoadPicked();ClearVotes();barriers.Clear();
 #endif
         world.Restore();
         #if wintermute
@@ -112,7 +112,10 @@ public sealed partial class Mod {
     }
     void CheckpointFrame(Pose local){
         bool ready=down.Count==0 && !local.Hidden && GameManager.GetPlayerManagerComponent().GetControlMode()==PlayerControlMode.Normal &&
-            world.Others.Count==PartySize-1 && world.Others.All(x=>!x.Value.Hidden && world.Now-world.LastSeen[x.Key]<1.5);
+            world.Others.Count==PartySize-1 && world.Others.All(x=>!x.Value.Hidden && !x.Value.Busy && world.Now-world.LastSeen[x.Key]<1.5);
+#if wintermute
+        if(barriers.Count!=0||vote!=null)ready=false;
+#endif
         if(!ready)stableSince=0;
         else if(stableSince==0)stableSince=world.Now;
         if(saving==null){

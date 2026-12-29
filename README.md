@@ -11,7 +11,7 @@
 3. Allow time for the first launch. Setup downloads the pinned 13bit 1.2.0 Windows package containing MelonLoader 0.7.3 and a private Microsoft .NET 6.0.36 runtime. It checks file hashes. MelonLoader downloads its own generation dependencies on first launch. No developer SDK or manual DLL copying is needed for players.
 4. Setup launches the game into the co-op menu. It uses WINTERMUTE's main menu scene and font with custom in-game controls. For future sessions, double-click **`tld_Coop.exe`** beside `tld.exe` in the main game folder. It uses the icon from your own game. You can launch it from a desktop shortcut without a command prompt.
 
-**Update everyone to 0.3.1 before hosting.** Close the launcher and game, then run the new **Installer.exe** again in the same game folder on each PC. It updates the mod and launcher in place, retaining the existing client folder and test saves. Version 0.3.0 rejects Radmin room codes.
+**Update everyone to 0.4.0 before hosting.** Close the launcher and game, then run the new **Installer.exe** again in the same game folder on each PC. It updates the mod and launcher in place, retaining the existing client folder and test saves. The launcher checks GitHub on startup. Choose Yes to download and verify the new installer, install it and play. A failed check allows offline play.
 
 The installer is unsigned. Compare its SHA-256 with the release checksum. The original game files, 13bit, MelonLoader and runtime are not included in this repository or redistributed in the installer. The downloads remain subject to their authors' terms. This project is independent of Hinterland and 13bit.
 
@@ -21,6 +21,16 @@ The installer is unsigned. Compare its SHA-256 with the release checksum. The or
 2. Each guest selects **Join Game**, enters a name, uses **Paste Code** and clicks **Join**.
 3. Everyone clicks **Ready**, including the host. The host can select **Start Game** once the whole group is present and ready.
 4. A black loading screen covers the transition. The host schedules a common playback time after every client has buffered the opening. Teammates stay hidden during the story camera sequence.
+
+## Episode 1 story checkpoints
+
+See the [mission map and test routes](EPISODE1.md). Selected transitions wait for each client to reach the same native story state. Follow the same story route on each PC. If progress differs, load a matching checkpoint. There is no forced chapter skip.
+
+## Hangar
+
+Everyone explores independently. Finish your local objectives, use the bed and choose the same duration if the game asks. The scripted bed interaction waits for all players automatically. Each player must also interact with the ringing phone. The group waits until everyone has chosen the same action. Press **F8** to withdraw a phone or normal rest vote before the countdown. Scripted story transitions wait for the group. If the host disconnects, guests exit and can rejoin a new room using the last committed group save.
+
+Teammates have collision capsules in free movement. Ordinary interactions no longer hide nearby avatars. Taking loose items removes them for teammates without sharing your backpack. Fixed stoves replicate burn time, flames and heat. Randomized spawns can differ. Containers and player drops are separate.
 
 ## Save and continue
 
@@ -45,7 +55,7 @@ If a client leaves during loading, the group should exit and restart the room. A
 - The lobby skips the first-run day/night brightness comparison on isolated profiles. This keeps the comparison out of the intro. The clients keep running when you switch windows.
 - Opening and closing ordinary doors is shared separately from unlocking. The host relays changes for active doors in the same scene. The opening hangar office doors use the game's own animations. Scene transitions, scripted barriers, containers and safes are outside this feature.
 - Prybar unlocks are tracked separately from tool ownership. Tests cover a game lock fixture and competing unlock requests. Real doors throughout the campaign still need testing.
-- The host starts supported NPC conversations and picks dialogue choices. The gathering radius is eight metres. Escape cancels a pending interaction. Only some unique mission props are synchronized. Missions, ordinary loot, containers, time, wildlife, fires and dropped items can diverge.
+- The host starts supported NPC conversations and picks dialogue choices. The gathering radius is eight metres. Escape cancels a pending interaction. Only some unique mission props are synchronized. Missions, unmatched loot, containers, time, wildlife, portable fires and dropped items can diverge.
 - Ordinary knockdowns after a checkpoint have a 250-second rescue window. Hold **R** for six seconds within three metres with two dressings and one painkiller. Hold **K** for three seconds to give up and trigger a group reload. Successful medical rescue and scripted deaths are still experimental.
 - Voice, combat, later cinematic timing and clipping remain unverified.
 
@@ -70,7 +80,7 @@ Use **Load Episode 1 Lab.cmd** to open two in-game menus. Host from the first wi
 
 The story smoke test uses disposable profiles, auto-readies test clients, delays a guest's buffering report, seeks past part of the opening titles and exercises changing outfits, opening and closing a hangar door, a host-only prybar, a knockdown and a group restore. Those test actions are disabled in the player launcher. No saved campaigns or generated bindings belong in Git.
 
-For a cold restart test, add `-Resume -Campaign <campaign-guid>` to the story smoke command with the same number of players. Use only a disposable campaign generated by the smoke test, which expects one host prybar.
+For a two-client hangar test of ground pickups, stoves, the ready barrier, native sleep and host loss, also pass `-Objects` during a menu resume. Use `-Scripted` instead of `-Objects` to enter the real bed state in a disposable test campaign, delay the second participant, then test the phone sequence. This skips the exploration prerequisites. For a cold restart test, add `-Resume -Campaign <campaign-guid>` to the story smoke command with the same number of players. Use only a disposable campaign generated by the smoke test, which expects one host prybar.
 
 ### Publishing an update
 

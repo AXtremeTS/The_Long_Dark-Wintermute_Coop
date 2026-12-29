@@ -1,5 +1,19 @@
 # WINTERMUTE Co-op release history
 
+## 0.4.0 · 29 December 2026
+
+- The 13bit animator now receives walking speed and direction from successive player samples. Nearby teammates remain visible during ordinary interactions and have standing and crouched collision capsules.
+- Picking up supported loose gear removes the corresponding item for teammates. Personal inventory stays with its owner. Group checkpoints record taken items.
+- Fixed stoves share ignition, remaining burn time, heat and flame effects. Portable campfires, cooking slots and simultaneous fuel additions are outside this preview.
+- In the Episode 1 hangar, everyone must unlock sleep locally and choose the same hours. Each player must also use the ringing phone. Wait for the group countdown or press **F8** to withdraw before it begins.
+- Selected Episode 1 story transitions wait for all players to reach the matching game state. The scripted bed interaction is separate from normal sleep. Later chapters remain unverified.
+- Guests stop playing and exit when the host disconnects. Resume from a committed checkpoint.
+- The launcher checks the latest GitHub release on startup. Accept the update to download and verify the installer, upgrade and play. Decline or launch offline to use your installed build.
+
+Two local game processes passed a test that enters the scripted bed state with one player delayed, wakes both players to a ringing phone, answers at different times and checks that both play the airfield movie. The guest exited on host loss. The test bypasses the exploration prerequisites. It also verified shared tinder removal, active player colliders and three active stove lights on each client.
+
+Update all players. The network version changed. Use a test campaign. Container contents, dropped items and missing or differently randomized spawns may still diverge. The complete hangar story and later missions remain experimental.
+
 ## 0.3.1 · 29 December 2026
 
 - Click **Host IP** to replace the detected address with your LAN or VPN IPv4 address. This works for new games, Resume and Load Game.

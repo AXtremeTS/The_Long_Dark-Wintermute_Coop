@@ -10,7 +10,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UObject=UnityEngine.Object;
 using Lock=Il2Cpp.Lock;
-[assembly:MelonInfo(typeof(WintermuteCoop.Mod),"Wintermute Co-op Lab","0.3.1","WintermuteCoop")]
+[assembly:MelonInfo(typeof(WintermuteCoop.Mod),"Wintermute Co-op Lab","0.4.0","WintermuteCoop")]
 [assembly:MelonGame("Hinterland","TheLongDark")]
 namespace WintermuteCoop;
 
@@ -96,11 +96,13 @@ public sealed partial class Mod:MelonMod {
 #else
                 Patch(typeof(Lock),"FinishForceLock",null,nameof(EndFive));
 #endif
-            net=new Session(Path.GetFullPath(File.Exists("13bit/TLDMultiplayer.dll")?"13bit/TLDMultiplayer.dll":"../../../Mods/TLDMultiplayer.dll"),profile+"-4-"+(count-1)+"-"+(resumeId??campaign),playerName,Log,PartySize);
+            net=new Session(Path.GetFullPath(File.Exists("13bit/TLDMultiplayer.dll")?"13bit/TLDMultiplayer.dll":"../../../Mods/TLDMultiplayer.dll"),profile+"-5-"+(count-1)+"-"+(resumeId??campaign),playerName,Log,PartySize);
             world=new World(net,host,basePath,Log);
 #if wintermute
             InstallLobby();
             InstallDoors();
+            InstallObjects(basePath);
+            InstallHangar();InstallEpisode();
 #endif
             InstallStory();
             InstallQuest(basePath);
@@ -218,7 +220,7 @@ public sealed partial class Mod:MelonMod {
         if(!started)return;
         Log("Scene "+sceneName);
 #if wintermute
-        ClearDoors();
+        ClearDoors();ResetObjects();
 #endif
         if(sceneName=="Hangar")opening=false;
         showAfter=world.Now+2;
@@ -237,6 +239,7 @@ public sealed partial class Mod:MelonMod {
 #endif
             world.Poll();
 #if wintermute
+            if(SessionEnded())return;
             if(requested&&opening&&(BrightnessCalibration.IsShowing() || InterfaceManager.IsBrightnessCalibrationActive()))
                 FinishCalibration();
             if(requested&&!released){
@@ -338,12 +341,14 @@ public sealed partial class Mod:MelonMod {
         if(!requested){StartParty();return false;}
         if(resumeId!=null){
             Frame();
+            if(trial>=6&&Env("GRAPHTEST")=="1")return ProbeTransition();
             if(!released||!SceneReady()||world.Now<showAfter+3)return false;
             if(SaveGameSystem.GetCurrentSaveName()!="story1")throw new InvalidDataException("Resume slot");
             int tools=GameManager.GetInventoryComponent().NumGearInInventory("GEAR_Prybar");
             if(world.Others.Keys.Any(id=>!bodies.Dressed(id)))return false;
             if(tools!=(world.Host?1:0))Log("Current inventory prybar="+GameManager.GetInventoryComponent().Serialize().Contains("Prybar"));
             if(tools!=(world.Host?1:0))throw new InvalidDataException("Resume inventory "+tools+" host="+world.Host);
+            if(Env("OBJECTTEST")=="1"&&(!ProbeObjects()||!ProbeGate()))return false;
             if(!File.Exists("ready.txt"))Log("PASS resumed "+resumeId+" prybar="+tools);
             return true;
         }
@@ -398,12 +403,14 @@ public sealed partial class Mod:MelonMod {
             mode==PlayerControlMode.InFPCinematic || mode==PlayerControlMode.InConversation ||
             mode==PlayerControlMode.Locked || mode==PlayerControlMode.Dead;
     }
+    static bool HideForStory(PlayerManager pm)=>MoviePlayer.IsPlaying() ||
+        CinematicManager.s_IsCutsceneActive || pm.GetControlMode()==PlayerControlMode.Dead;
     void Frame(){
         double now=world.Now;
         state=world.Connected?$"Co-op    {1+world.Others.Count} / {PartySize}"+(world.Host?"    F6 Save":""):"Waiting for connection";
         if(!world.Connected || !SceneReady()){bodies.Hide();showAfter=now+1;return;}
         var player=GameManager.GetPlayerManagerComponent();
-        if(opening||InSequence(player)||dialogue!=null){
+        if(opening||HideForStory(player)){
             showAfter=now+1;
             needSpace=true;
         }
@@ -412,15 +419,17 @@ public sealed partial class Mod:MelonMod {
         string scene=UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
         if(needSpace && now>=showAfter && player.GetControlMode()==PlayerControlMode.Normal)
             Separate(player,t,scene);
-        var pose=new Pose(scene,v.x,v.y,v.z,t.eulerAngles.y,now<showAfter,player.PlayerIsCrouched(),++ticks);
+        var pose=new Pose(scene,v.x,v.y,v.z,t.eulerAngles.y,now<showAfter,player.PlayerIsCrouched(),++ticks){Sample=now,Busy=player.GetControlMode()!=PlayerControlMode.Normal||dialogue!=null};
 #if wintermute
+        EpisodeFrame();HangarFrame(pose);
         var eye=GameManager.GetMainCamera();
         if(eye)pose.Pitch=Mathf.Clamp(Mathf.DeltaAngle(0,eye.transform.eulerAngles.x),-85,85);
 #endif
-        if(now>=next){next=now+0.067;world.Move(pose);}
+        if(now>=next){next=now+0.05;world.Move(pose);}
 #if wintermute
         if(!opening){
             DoorFrame(pose);
+            ObjectFrame(pose);
             if(now>=nextOutfit && !pose.Hidden){
                 nextOutfit=now+0.25;
                 world.Wear(Wardrobe.Capture(player));
@@ -431,18 +440,25 @@ public sealed partial class Mod:MelonMod {
         if(down.Count==0)StoryFrame(pose);
         if(!pose.Hidden)QuestFrame();
         CheckpointFrame(pose);
-        if(!world.Host && !pose.Hidden && world.Others.TryGetValue(0,out var host) && host.Scene==scene && host.Hidden){bodies.Hide();return;}
         bodies.Frame(world,pose);
     }
     public override void OnLateUpdate(){
 #if wintermute
         if(started)bodies.Look(world);
 #endif
-        if(started && (!SceneReady() || InSequence(GameManager.GetPlayerManagerComponent())))bodies.Hide();
+        if(started && (!SceneReady() || HideForStory(GameManager.GetPlayerManagerComponent())))bodies.Hide();
     }
     public override void OnGUI(){
         #if wintermute
+        if(hostGone){
+            GUI.depth=-10000;
+            var rect=new Rect(0,0,Screen.width,Screen.height);
+            GUI.color=Color.black;GUI.DrawTexture(rect,Texture2D.whiteTexture);GUI.color=Color.white;
+            GUI.Box(new Rect(Screen.width/2-210,Screen.height/2-34,420,68),"Host disconnected. Closing co-op.\nResume from your last group checkpoint.");
+            return;
+        }
         if(choosing){DrawFront();return;}
+        if(started&&released){DrawVote();DrawTransition();}
         if(self!=null && started && (!requested||!released)){
             if(!smoke || Env("STORY")=="1")DrawLobby();
             return;
@@ -450,5 +466,9 @@ public sealed partial class Mod:MelonMod {
 #endif
         if(self!=null&&!smoke && (!opening||GameManager.IsMainMenuActive()) && dialogue==null && !MoviePlayer.IsPlaying() && !CinematicManager.s_IsCutsceneActive)GUI.Box(new Rect(15,15,330,32),state);
     }
-    public override void OnApplicationQuit(){net?.Dispose();}
+    public override void OnApplicationQuit(){
+        try{
+            if(world?.Host==true&&world.Connected){world.Signal("ended");world.Poll();}
+        }finally{net?.Dispose();}
+    }
 }

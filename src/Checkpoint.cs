@@ -10,7 +10,7 @@ namespace WintermuteCoop;
 // Each process writes only its own isolated campaign directory.
 internal sealed class Checkpoints {
     readonly string folder,root,game;
-    readonly string[] extras={"delivered.json","unlocked.json","quest.json","doors.json"};
+    readonly string[] extras={"delivered.json","unlocked.json","quest.json","doors.json","picked.json"};
     public Checkpoints(string character){
         game=Path.GetFullPath(character);
         root=Directory.GetParent(game).FullName;

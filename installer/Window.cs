@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.Win32;
 [assembly:AssemblyTitle("WINTERMUTE Co-op Setup")]
 [assembly:AssemblyProduct("WINTERMUTE Co-op Lab")]
-[assembly:AssemblyVersion("0.3.1.0")]
+[assembly:AssemblyVersion("0.4.0.0")]
 [assembly:AssemblyCompany("AXtremeTS")]
 namespace WintermuteSetup {
 internal sealed class Window:Form {
@@ -19,6 +19,8 @@ internal sealed class Window:Form {
 
     [STAThread] static int Main(string[] args){
         try{
+            if(args.Length==2&&args[0]=="--test-download"){Updates.Test(args[1]);return 0;}
+            if(args.Length==3&&args[0]=="--apply-update"){Updates.Apply(args[2],Int32.Parse(args[1]));return 0;}
             if(args.Length==2 && args[0]=="--test-install"){
                 string path=Path.GetFullPath(args[1]);
                 Install.Run(path,Console.WriteLine);
@@ -50,10 +52,10 @@ internal sealed class Window:Form {
             string game=FindGame();
             bool launcher=Install.Installed(game)&&String.Equals(Application.ExecutablePath,Path.Combine(game,LauncherIcon.Filename),StringComparison.OrdinalIgnoreCase);
             if(args.Length==1&&args[0]=="--test-launcher")return launcher?0:5;
-            if(launcher){Install.Start(game,false);return 0;}
+            if(launcher){Install.RequireClosed(game);if(!Updates.Check(game))Install.Start(game,false);return 0;}
             Application.Run(new Window());return 0;
         }catch(Exception e){
-            if(args.Length==0)MessageBox.Show(e.Message,"WINTERMUTE Co-op");
+            if(args.Length==0||args[0]=="--apply-update")MessageBox.Show(e.Message,"WINTERMUTE Co-op");
             else File.WriteAllText(Path.Combine(Path.GetTempPath(),"Wintermute-install-error.log"),e.ToString());
             return 1;
         }
@@ -67,7 +69,7 @@ internal sealed class Window:Form {
         return "";
     }
     Window(){
-        Text="WINTERMUTE Co-op   /   0.3.1 preview";
+        Text="WINTERMUTE Co-op   /   0.4.0 preview";
         BackColor=ink;ForeColor=Color.White;Font=new Font("Segoe UI",10);
         AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(610,515);
         MaximizeBox=false;FormBorderStyle=FormBorderStyle.FixedSingle;StartPosition=FormStartPosition.CenterScreen;
