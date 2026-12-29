@@ -88,7 +88,7 @@ public sealed partial class Mod {
         checkpoints.Restore(id);
         delivered.Clear();delivered.UnionWith(JsonSerializer.Deserialize<string[]>(File.ReadAllText(receipt)));
 #if wintermute
-        ClearDoors();ResetObjects();LoadPicked();ClearVotes();barriers.Clear();
+        ClearDoors();ResetObjects();LoadPicked();LoadTeam();timelines.Clear();ClearVotes();barriers.Clear();
 #endif
         world.Restore();
         #if wintermute

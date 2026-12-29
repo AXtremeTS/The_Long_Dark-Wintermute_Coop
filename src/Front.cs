@@ -182,7 +182,7 @@ public sealed partial class Mod {
             if(Button(0,205,399,"LOAD GAME")){first=0;page=Page.Load;}
             if(Button(0,249,399,"JOIN GAME")){selected=null;page=Page.Join;}
             if(Button(0,330,399,"QUIT"))Application.Quit();
-            Text(0,432,"LAN OR VPN     /     2–3 PLAYERS     /     0.4.0",14,410,true);
+            Text(0,432,"LAN OR VPN     /     2–3 PLAYERS     /     0.5.0",14,410,true);
         }else if(page==Page.Load){
             if(records.Count==0)Text(0,127,"No committed host saves on this PC.",17);
             for(int i=0;i<6&&i+first<records.Count;i++){

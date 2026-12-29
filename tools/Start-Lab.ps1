@@ -3,13 +3,15 @@ param([ValidateSet("wintermute","episode5")]$Build="wintermute",
 
  [ValidateRange(-1,2)][int]$Seat=-1,
  [string]$Address='127.0.0.1',
- [Guid]$Campaign=[Guid]::Empty,[switch]$Resume,[switch]$Menu,[switch]$Objects,[switch]$Scripted,
+ [Guid]$Campaign=[Guid]::Empty,[switch]$Resume,[switch]$Menu,[switch]$Objects,[switch]$Scripted,[switch]$Team,
  [ValidateRange(1024,65535)][int]$Port=31854)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $game=Split-Path $root
 $source="$root\lab\$Build"
-if($Scripted){$Objects=$true}
+if($Scripted -and $Team){throw 'Choose one story scenario'}
+if($Scripted -or $Team){$Objects=$true}
+$env:WMC_TEAMTEST=if($Team){'1'}else{'0'}
 $env:WMC_GRAPHTEST=if($Scripted){'1'}else{'0'}
 if($Objects -and !($Smoke -and $Story -and $Menu -and $Resume -and $Count -eq 2)){throw "Use -Objects with -Smoke -Story -Menu -Resume -Count 2 and the disposable hangar campaign"}
 $env:WMC_OBJECTTEST=if($Objects){'1'}else{'0'}

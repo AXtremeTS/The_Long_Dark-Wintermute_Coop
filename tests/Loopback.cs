@@ -98,7 +98,10 @@ class Loopback {
     var id=Guid.NewGuid().ToString("N");
     var collection=Path.GetDirectoryName(root);
     bool Listed(string key)=>Checkpoints.List(collection).Exists(slot=>slot.Id==key);
+    string team=Path.Combine(root,"team.json");
+    File.WriteAllText(team,"[\"Interact With Poster\"]");
     save.Stage(id);
+    File.WriteAllText(team,"[]");
     if(Listed(id))throw new Exception("Uncommitted checkpoint shown");
     save.Commit(id,"Hangar",2,true);
     var newer=Guid.NewGuid().ToString("N");
@@ -113,6 +116,8 @@ class Loopback {
     Until(()=>!x.Doors[room]);
     File.WriteAllText(native,"changed");
     save.Restore(save.Current);
+    if(File.ReadAllText(team)!="[\"Interact With Poster\"]")throw new Exception("Lost team milestones");
+    Console.WriteLine("PASS team discovery checkpoint rollback");
     h.Restore();Until(()=>x.Doors[room]&&y.Doors[room]);
     if(!h.Doors[room])throw new Exception("Door checkpoint failed");
     if(File.ReadAllText(native)!="character-a")throw new Exception("Did not restore save");

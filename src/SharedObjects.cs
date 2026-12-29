@@ -144,6 +144,7 @@ public sealed partial class Mod {
             probeItem=loose.Values.First(g=>g.name=="GEAR_Tinder"&&g.transform.position.x < -8.95f);
             if(!world.Host)pm.TeleportPlayer(new Vector3(-8,.25f,-8),Quaternion.identity);
         }
+        if(testDiscovery!=0)return true;
         if(world.Now-probeAt>22)throw new Exception("Object sync timeout. Items="+picked.Count+" lit="+fires.Values.First().Fire.m_FireState);
         if(world.Now-probeAt<2)return false;
         var stove=fires.Values.First().Fire;

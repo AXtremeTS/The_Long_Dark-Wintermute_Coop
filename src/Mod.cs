@@ -10,7 +10,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UObject=UnityEngine.Object;
 using Lock=Il2Cpp.Lock;
-[assembly:MelonInfo(typeof(WintermuteCoop.Mod),"Wintermute Co-op Lab","0.4.0","WintermuteCoop")]
+[assembly:MelonInfo(typeof(WintermuteCoop.Mod),"Wintermute Co-op Lab","0.5.0","WintermuteCoop")]
 [assembly:MelonGame("Hinterland","TheLongDark")]
 namespace WintermuteCoop;
 
@@ -96,13 +96,13 @@ public sealed partial class Mod:MelonMod {
 #else
                 Patch(typeof(Lock),"FinishForceLock",null,nameof(EndFive));
 #endif
-            net=new Session(Path.GetFullPath(File.Exists("13bit/TLDMultiplayer.dll")?"13bit/TLDMultiplayer.dll":"../../../Mods/TLDMultiplayer.dll"),profile+"-5-"+(count-1)+"-"+(resumeId??campaign),playerName,Log,PartySize);
+            net=new Session(Path.GetFullPath(File.Exists("13bit/TLDMultiplayer.dll")?"13bit/TLDMultiplayer.dll":"../../../Mods/TLDMultiplayer.dll"),profile+"-6-"+(count-1)+"-"+(resumeId??campaign),playerName,Log,PartySize);
             world=new World(net,host,basePath,Log);
 #if wintermute
             InstallLobby();
             InstallDoors();
             InstallObjects(basePath);
-            InstallHangar();InstallEpisode();
+            InstallHangar();InstallEpisode();InstallTeam(basePath);
 #endif
             InstallStory();
             InstallQuest(basePath);
@@ -220,7 +220,8 @@ public sealed partial class Mod:MelonMod {
         if(!started)return;
         Log("Scene "+sceneName);
 #if wintermute
-        ClearDoors();ResetObjects();
+        if(objectScene!=null&&objectScene==UnityEngine.SceneManagement.SceneManager.GetActiveScene().name&&sceneName!=objectScene)return;
+        ClearDoors();ResetObjects();timelines.Clear();
 #endif
         if(sceneName=="Hangar")opening=false;
         showAfter=world.Now+2;
@@ -292,6 +293,7 @@ public sealed partial class Mod:MelonMod {
                     if(!File.Exists("ready.txt")){Log("SMOKE READY "+world.Id);File.WriteAllText("ready.txt",world.Id.ToString());}
                     if(File.Exists("stop.txt")){net.Dispose();Environment.Exit(0);}
                 }
+                if(Env("STORY")=="1"&&File.Exists("ready.txt"))return;
                 if(world.Now>=next){
                     next=world.Now+0.1;
                     world.Move(new Pose("test",0,0,0,0,true,false,++ticks));
@@ -348,6 +350,7 @@ public sealed partial class Mod:MelonMod {
             if(world.Others.Keys.Any(id=>!bodies.Dressed(id)))return false;
             if(tools!=(world.Host?1:0))Log("Current inventory prybar="+GameManager.GetInventoryComponent().Serialize().Contains("Prybar"));
             if(tools!=(world.Host?1:0))throw new InvalidDataException("Resume inventory "+tools+" host="+world.Host);
+            if(Env("TEAMTEST")=="1")return ProbeObjects()&&ProbeTeam();
             if(Env("OBJECTTEST")=="1"&&(!ProbeObjects()||!ProbeGate()))return false;
             if(!File.Exists("ready.txt"))Log("PASS resumed "+resumeId+" prybar="+tools);
             return true;
@@ -404,7 +407,12 @@ public sealed partial class Mod:MelonMod {
             mode==PlayerControlMode.Locked || mode==PlayerControlMode.Dead;
     }
     static bool HideForStory(PlayerManager pm)=>MoviePlayer.IsPlaying() ||
-        CinematicManager.s_IsCutsceneActive || pm.GetControlMode()==PlayerControlMode.Dead;
+        #if wintermute
+        (CinematicManager.s_IsCutsceneActive&&(self.opening||self.timelines.Count>0)) ||
+#else
+        CinematicManager.s_IsCutsceneActive ||
+#endif
+        pm.GetControlMode()==PlayerControlMode.Dead;
     void Frame(){
         double now=world.Now;
         state=world.Connected?$"Co-op    {1+world.Others.Count} / {PartySize}"+(world.Host?"    F6 Save":""):"Waiting for connection";
@@ -429,7 +437,7 @@ public sealed partial class Mod:MelonMod {
 #if wintermute
         if(!opening){
             DoorFrame(pose);
-            ObjectFrame(pose);
+            ObjectFrame(pose);TeamFrame();
             if(now>=nextOutfit && !pose.Hidden){
                 nextOutfit=now+0.25;
                 world.Wear(Wardrobe.Capture(player));
@@ -458,7 +466,11 @@ public sealed partial class Mod:MelonMod {
             return;
         }
         if(choosing){DrawFront();return;}
-        if(started&&released){DrawVote();DrawTransition();}
+        if(started&&released){
+            DrawVote();DrawTransition();DrawTeam();
+            if(teamNoticeUntil>world.Now&&!MoviePlayer.IsPlaying()&&barriers.Count==0&&vote==null)
+                GUI.Box(new Rect(15,55,395,32),teamNotice);
+        }
         if(self!=null && started && (!requested||!released)){
             if(!smoke || Env("STORY")=="1")DrawLobby();
             return;

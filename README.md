@@ -11,7 +11,7 @@
 3. Allow time for the first launch. Setup downloads the pinned 13bit 1.2.0 Windows package containing MelonLoader 0.7.3 and a private Microsoft .NET 6.0.36 runtime. It checks file hashes. MelonLoader downloads its own generation dependencies on first launch. No developer SDK or manual DLL copying is needed for players.
 4. Setup launches the game into the co-op menu. It uses WINTERMUTE's main menu scene and font with custom in-game controls. For future sessions, double-click **`tld_Coop.exe`** beside `tld.exe` in the main game folder. It uses the icon from your own game. You can launch it from a desktop shortcut without a command prompt.
 
-**Update everyone to 0.4.0 before hosting.** Close the launcher and game, then run the new **Installer.exe** again in the same game folder on each PC. It updates the mod and launcher in place, retaining the existing client folder and test saves. The launcher checks GitHub on startup. Choose Yes to download and verify the new installer, install it and play. A failed check allows offline play.
+**Update everyone to 0.5.0 before hosting.** Close the launcher and game, then run the new **Installer.exe** again in the same game folder on each PC. It updates the mod and launcher in place, retaining the existing client folder and test saves. The launcher checks GitHub on startup. Choose Yes to download and verify the new installer, install it and play. A failed check allows offline play.
 
 The installer is unsigned. Compare its SHA-256 with the release checksum. The original game files, 13bit, MelonLoader and runtime are not included in this repository or redistributed in the installer. The downloads remain subject to their authors' terms. This project is independent of Hinterland and 13bit.
 
@@ -28,7 +28,11 @@ See the [mission map and test routes](EPISODE1.md). Selected transitions wait fo
 
 ## Hangar
 
-Everyone explores independently. Finish your local objectives, use the bed and choose the same duration if the game asks. The scripted bed interaction waits for all players automatically. Each player must also interact with the ringing phone. The group waits until everyone has chosen the same action. Press **F8** to withdraw a phone or normal rest vote before the countdown. Scripted story transitions wait for the group. If the host disconnects, guests exit and can rejoin a new room using the last committed group save.
+Explore together or split up. The team earns one credit per distinct eligible discovery. A teammate can still inspect the same poster, photo or map for personal dialogue while the game makes it available. A later story phase may remove an interaction. Hold **F7** to see team discoveries, carried wood and tinder, fire progress and Milton supply totals. Wood stays with the player carrying it. The hangar uses the game's exploration threshold and fire objective, without adding a new three-wood requirement.
+
+On eligible item-count objectives, each person's inventory contributes to the total. Native crafting, trading and fuel use still require your own items. The mod also combines counts for plane cargo and the Milton fuel and pantry objectives. It does not copy physical contents across containers.
+
+When ready, use the bed and choose the same duration if the game asks. The scripted bed interaction waits for all players automatically. Each player must also interact with the ringing phone. The group waits until everyone has chosen the same action. Press **F8** to withdraw a phone or normal rest vote before the countdown. Scripted story transitions wait for the group. If the host disconnects, guests exit and can rejoin a new room using the last committed group save.
 
 Teammates have collision capsules in free movement. Ordinary interactions no longer hide nearby avatars. Taking loose items removes them for teammates without sharing your backpack. Fixed stoves replicate burn time, flames and heat. Randomized spawns can differ. Containers and player drops are separate.
 
@@ -80,7 +84,7 @@ Use **Load Episode 1 Lab.cmd** to open two in-game menus. Host from the first wi
 
 The story smoke test uses disposable profiles, auto-readies test clients, delays a guest's buffering report, seeks past part of the opening titles and exercises changing outfits, opening and closing a hangar door, a host-only prybar, a knockdown and a group restore. Those test actions are disabled in the player launcher. No saved campaigns or generated bindings belong in Git.
 
-For a two-client hangar test of ground pickups, stoves, the ready barrier, native sleep and host loss, also pass `-Objects` during a menu resume. Use `-Scripted` instead of `-Objects` to enter the real bed state in a disposable test campaign, delay the second participant, then test the phone sequence. This skips the exploration prerequisites. For a cold restart test, add `-Resume -Campaign <campaign-guid>` to the story smoke command with the same number of players. Use only a disposable campaign generated by the smoke test, which expects one host prybar.
+For a two-client hangar test of ground pickups, stoves, the ready barrier, native sleep and host loss, also pass `-Objects` during a menu resume. Use `-Scripted` instead of `-Objects` to enter the real bed state in a disposable test campaign, delay the second participant, then test the phone sequence. This skips the exploration prerequisites. Use `-Team` for the team discovery and split inventory scenario. For a cold restart test, add `-Resume -Campaign <campaign-guid>` to the story smoke command with the same number of players. Use only a disposable campaign generated by the smoke test, which expects one host prybar.
 
 ### Publishing an update
 

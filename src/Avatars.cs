@@ -79,6 +79,7 @@ sealed class Avatars {
         foreach(var b in models.Values)if(b.Rotated&&b.Head){b.Head.localRotation=b.Original;b.Rotated=false;}
     }
     public bool Shows(int id,string gear)=>models.TryGetValue(id,out var b)&&b.Root&&b.Ready&&Clothes.Visible(b.Clothes).Split(',').Contains(gear);
+    public bool Visible(int id)=>models.TryGetValue(id,out var b)&&b.Root&&b.Root.activeInHierarchy;
     public bool Solid(int id)=>models.TryGetValue(id,out var b)&&b.Root&&b.Root.activeInHierarchy&&b.Solid.enabled&&b.Solid.bounds.size.y>1;
     public bool Dressed(int id)=>models.TryGetValue(id,out var b)&&b.Ready;
 #endif

@@ -1,5 +1,15 @@
 # WINTERMUTE Co-op release history
 
+## 0.5.0 · 29 December 2026
+
+- A distinct hangar discovery counts once for the group. Another player can still trigger their own version of the poster, map and other eligible interactions while available. The game keeps voice and inspection flags local.
+- Hold **F7** for team progress, including carried firewood, tinder, discoveries and supply totals. The team pools counts for supported mission checks. Each player still carries and consumes their own gear.
+- Added shared checks for the hangar stove, cave fire objective, cargo requirements and Milton supply thresholds. Physical container contents and portable fire effects remain local.
+- Ordinary first-person camera actions no longer use the global cinematic flag alone to hide teammates. Movies, story timelines, death and loading can still hide avatars.
+- Team discovery credit is saved with group checkpoints. Earlier checkpoints lack this history. Update every player before connecting.
+
+This is an experimental Episode 1 build. Later objectives, individual baggage animations and every note are not fully tested. Story choices and some journal entries can still differ. Complete different discoveries before leaving an area to avoid missing optional voice lines.
+
 ## 0.4.0 · 29 December 2026
 
 - The 13bit animator now receives walking speed and direction from successive player samples. Nearby teammates remain visible during ordinary interactions and have standing and crouched collision capsules.

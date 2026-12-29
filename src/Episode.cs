@@ -37,7 +37,7 @@ public sealed partial class Mod {
     bool entering;
     static string Label(string key)=>key=="caveSleep"?"Sleep in the cave":boundaries[key].label;
     void InstallEpisode(){
-        Patch(typeof(FSM),"EnterState",nameof(BeforeState),null);
+        Patch(typeof(FSM),"EnterState",nameof(BeforeState),nameof(RecordTeamState));
         Patch(typeof(FSM),"OnGraphUpdate",nameof(UpdateGraph),null);
         world.Story+=TransitionMessage;
         world.Departed+=id=>{foreach(var gate in barriers.Values)gate.Players.Remove(id);};
