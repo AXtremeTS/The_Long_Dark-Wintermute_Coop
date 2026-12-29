@@ -106,7 +106,7 @@ internal static class Install {
         File.WriteAllText(Path.Combine(dst,"installed"),ClientVersion);
         report("Installed. First launch builds local game bindings.");
     }
-    public static Process Start(string game,bool host,string address,int count,Guid room,string player,bool test){
+    public static Process Start(string game,bool test){
         ValidateGame(game);
         string dst=Client(game);
         string exe=Path.Combine(dst,"tld.exe");
@@ -121,9 +121,9 @@ internal static class Install {
         if(test){info.CreateNoWindow=true;info.WindowStyle=ProcessWindowStyle.Hidden;}
         var env=info.EnvironmentVariables;
         env["DOTNET_ROOT"]=fx;env["DOTNET_MULTILEVEL_LOOKUP"]="0";
-        env["WMC_DIR"]=dst;env["WMC_PLAYER"]=player;env["WMC_CAMPAIGN"]=room.ToString("N");
-        env["WMC_ROLE"]=host?"host":"guest";env["WMC_ADDRESS"]=address;env["WMC_PORT"]="31854";
-        env["WMC_PEERS"]=(count-1).ToString();env["WMC_SMOKE"]=test?"1":"0";env["WMC_STORY"]="0";
+        env["WMC_DIR"]=dst;env["WMC_PLAYER"]="Survivor";env["WMC_CAMPAIGN"]=Guid.NewGuid().ToString("N");
+        env["WMC_ROLE"]=test?"host":"menu";env["WMC_ADDRESS"]="127.0.0.1";env["WMC_PORT"]=test?"31868":"31854";
+        env["WMC_PEERS"]="0";env.Remove("WMC_RESUME");env["WMC_SMOKE"]=test?"1":"0";env["WMC_STORY"]="0";
         return Process.Start(info);
     }
 }

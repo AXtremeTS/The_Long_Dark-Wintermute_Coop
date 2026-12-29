@@ -3,7 +3,7 @@ param([ValidateSet("wintermute","episode5")]$Build="wintermute",
 
  [ValidateRange(-1,2)][int]$Seat=-1,
  [string]$Address='127.0.0.1',
- [Guid]$Campaign=[Guid]::Empty,
+ [Guid]$Campaign=[Guid]::Empty,[switch]$Resume,[switch]$Menu,
  [ValidateRange(1024,65535)][int]$Port=31854)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
@@ -16,7 +16,16 @@ if($Play -and $Count -lt 2){throw 'Specify -Count 2 or -Count 3'}
 if($Seat -ge 0 -and (!$Play -or $Seat -ge $Count)){throw 'Seat requires -Play and must be less than the number of players'}
 if($Seat -gt 0 -and $Campaign -eq [Guid]::Empty){throw 'Supply the host campaign ID using -Campaign'}
 if($Seat -gt 0 -and $Address -notmatch '^(127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2[0-9]|3[01])\.\d+\.\d+)$'){throw 'Use the host LAN IP address'}
-if($Smoke -or $Campaign -eq [Guid]::Empty){$Campaign=[Guid]::NewGuid()}
+if($Resume -and $Campaign -eq [Guid]::Empty){throw "Supply -Campaign to resume"}
+if($Campaign -eq [Guid]::Empty){$Campaign=[Guid]::NewGuid()}
+$env:WMC_RESUME=$null
+if($Resume){
+ $env:WMC_RESUME=(Get-Content "$root\lab\$Build-p0\Campaigns\$($Campaign.ToString('N'))\Checkpoints\current" -Raw).Trim()
+ foreach($n in 0..($Count-1)){
+  $local=Get-Content "$root\lab\$Build-p$n\Campaigns\$($Campaign.ToString('N'))\Checkpoints\current" -Raw
+  if($local.Trim() -ne $env:WMC_RESUME){throw 'Checkpoints do not match'}
+ }
+}
 if($Seat -eq 0){Write-Output "Waiting for peers with campaign ID $Campaign"}
 $expected=(Import-Csv "$root\tools\builds.csv" | Where-Object {$_.Path.EndsWith("tld_dlc\$Build\GameAssembly.dll")}).Hash
 if((Get-FileHash "$game\tld_dlc\$Build\GameAssembly.dll").Hash -ne $expected -or (Get-FileHash "$source\GameAssembly.dll").Hash -ne $expected){throw "Story game changed. Rebuild the isolated lab."}
@@ -26,7 +35,7 @@ try {
  for($i=0;$i -lt $Count;$i++){
     if($Seat -ge 0 -and $i -ne $Seat){continue}
     $dst="$root\lab\$Build-p$i"
-    if(Test-Path "$dst\Campaigns\$($Campaign.ToString('N'))"){throw 'This test campaign already exists. Choose a fresh campaign.'}
+    if(!$Resume -and (Test-Path "$dst\Campaigns\$($Campaign.ToString('N'))")){throw 'This test campaign already exists. Choose a fresh campaign.'}
     if(Get-Process tld -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$dst\tld.exe"}){throw "Already running $dst"}
     if(!(Test-Path "$dst\tld.exe")){
         New-Item -ItemType Directory -Path "$dst\Mods","$dst\UserData" -Force | Out-Null
@@ -40,10 +49,11 @@ try {
     Copy-Item "$root\out\WintermuteCoop.$Build.dll" "$dst\Mods" -Force
     foreach($marker in 'ready.txt','stop.txt'){if(Test-Path "$dst\$marker"){Remove-Item -LiteralPath "$dst\$marker"}}
     $env:WMC_DIR=$dst
-    $env:WMC_ROLE=if($i -eq 0){'host'}else{'guest'}
+    $env:WMC_ROLE=if($Menu){'menu'}elseif($i -eq 0){'host'}else{'guest'}
 
     $env:WMC_CAMPAIGN=$Campaign.ToString('N')
     $env:WMC_PLAYER="Player$i"
+    $env:WMC_SEAT="$i"
     $env:WMC_PORT="$Port"
     $env:WMC_ADDRESS=$Address
     $env:WMC_SMOKE=if($Smoke){'1'}else{'0'}
@@ -61,7 +71,11 @@ try {
     $folders+=$dst
     if($i -eq 0){Start-Sleep -Seconds 2}
  }
- if($Play){Write-Output "Fresh Episode 1 lab session $Campaign";return}
+ if($Play){
+    if($Menu){Write-Output 'Choose Host or Load in the first window, then Join in the other window.'}
+    else{Write-Output "Episode 1 lab session $Campaign"}
+    return
+ }
  $end=(Get-Date).AddSeconds($(if($Story){420}else{85}))
  do {
     Start-Sleep -Milliseconds 500

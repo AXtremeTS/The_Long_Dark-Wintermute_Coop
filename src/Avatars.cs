@@ -13,6 +13,15 @@ sealed class Avatars {
     sealed class Body {
         public GameObject Root;
         public Animator Motion;
+#if wintermute
+        public object Clothes;
+        public string Outfit;
+        public Transform Head;
+        public Quaternion Original;
+        public bool Rotated,Ready;
+        public float Pitch;
+        public double Changed;
+#endif
     }
     readonly Dictionary<int,Body> models=new();
     public Avatars(Assembly library,Action<string> log){
@@ -30,11 +39,39 @@ sealed class Avatars {
         var animator=go.GetComponentInChildren<Animator>(true);
         if(animator)animator.applyRootMotion=false;
         log("13bit avatar created, animator "+(animator!=null));
-        return new Body{Root=go,Motion=animator};
+        var body=new Body{Root=go,Motion=animator};
+#if wintermute
+        body.Clothes=Clothes.Attach(go,sex);
+        body.Head=go.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name.EndsWith("Head",StringComparison.OrdinalIgnoreCase));
+#endif
+        return body;
     }
+#if wintermute
+    public Wardrobe Clothes;
+#endif
     public void Probe(){var obj=Create();UObject.Destroy(obj.Root);}
     public void Hide(){foreach(var b in models.Values)if(b.Root&&b.Root.activeSelf)b.Root.SetActive(false);}
+#if wintermute
+    public void Look(World world){
+        foreach(var pair in models){
+            var b=pair.Value;
+            if(!b.Root||!b.Root.activeSelf||!b.Head||!world.Others.TryGetValue(pair.Key,out var remote))continue;
+            b.Original=b.Head.localRotation;
+            b.Pitch=Mathf.Lerp(b.Pitch,Mathf.Clamp(remote.Pitch,-45,45),1-Mathf.Exp(-15*Time.unscaledDeltaTime));
+            b.Head.rotation=Quaternion.AngleAxis(b.Pitch,b.Root.transform.right)*b.Head.rotation;
+            b.Rotated=true;
+        }
+    }
+    public void ResetLook(){
+        foreach(var b in models.Values)if(b.Rotated&&b.Head){b.Head.localRotation=b.Original;b.Rotated=false;}
+    }
+    public bool Shows(int id,string gear)=>models.TryGetValue(id,out var b)&&b.Root&&b.Ready&&Clothes.Visible(b.Clothes).Split(',').Contains(gear);
+    public bool Dressed(int id)=>models.TryGetValue(id,out var b)&&b.Ready;
+#endif
     public void Frame(World world,Pose local){
+#if wintermute
+        Clothes.Tick();
+#endif
         foreach(int id in models.Keys.Where(i=>!world.Others.ContainsKey(i)).ToArray()){
             if(models[id].Root)UObject.Destroy(models[id].Root);
             models.Remove(id);
@@ -46,6 +83,22 @@ sealed class Avatars {
                 continue;
             }
             if(b==null||!b.Root)b=models[id]=Create();
+#if wintermute
+            if(!world.Outfits.TryGetValue(id,out var outfit)){b.Root.SetActive(false);continue;}
+            if(b.Outfit!=outfit){
+                b.Outfit=outfit;b.Changed=world.Now;b.Ready=false;
+                Clothes.Dress(b.Clothes,outfit);
+            }
+            if(!Clothes.Refresh(b.Clothes)){
+                b.Root.SetActive(false);
+                if(world.Now-b.Changed>5){
+                    Clothes.Dress(b.Clothes,"");b.Changed=world.Now;
+                }
+                continue;
+            }
+            if(!b.Ready)log("Dressed peer "+id+" head="+b.Head?.name+" clothes="+Clothes.Visible(b.Clothes));
+            b.Ready=true;
+#endif
             var t=b.Root.transform;
             var to=new Vector3(p.X,p.Y,p.Z);
             var turn=Quaternion.Euler(0,p.Yaw,0);

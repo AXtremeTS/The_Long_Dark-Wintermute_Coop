@@ -57,6 +57,16 @@ class Loopback {
     Until(()=>y.Others.ContainsKey(x.Id));
     x.Move(new Pose("Interior",4,5,6,75,true,false,13));
     Until(()=>y.Others[x.Id].Scene=="Interior");
+    const string outfit="4:1:GEAR_WillSweaterStart;5:2:GEAR_WillPantsStart";
+    x.Wear(outfit);
+    Until(()=>h.Outfits.ContainsKey(x.Id)&&y.Outfits.ContainsKey(x.Id));
+    if(y.Outfits[x.Id]!=outfit||y.Outfits.ContainsKey(y.Id))throw new Exception("Clothes crossed characters");
+    y.Wear("4:1:GEAR_A;4:1:GEAR_B");
+    if(World.ValidClothes("4:1:GEAR_../foo")||y.Outfits.ContainsKey(y.Id))throw new Exception("Accepted invalid outfit");
+    x.Wear("");Until(()=>y.Outfits[x.Id]=="");
+    x.Move(new Pose("Hangar",1,2,3,4,false,false,15){Pitch=-34});
+    Until(()=>y.Others[x.Id].Pitch==-34);
+    Console.WriteLine("PASS outfit changes, removal, validation and head pitch");
     const string room="Hangar/office";
     h.ResolveDoor=(peer,key,open)=>key==room ? open : null;
     x.SetDoor("other-scene",true);
@@ -81,7 +91,19 @@ class Loopback {
     File.WriteAllText(native,"character-a");
     var save=new Checkpoints(Path.Combine(root,"character"));
     var id=Guid.NewGuid().ToString("N");
-    save.Stage(id);save.Commit(id);
+    var collection=Path.GetDirectoryName(root);
+    bool Listed(string key)=>Checkpoints.List(collection).Exists(slot=>slot.Id==key);
+    save.Stage(id);
+    if(Listed(id))throw new Exception("Uncommitted checkpoint shown");
+    save.Commit(id,"Hangar",2,true);
+    var newer=Guid.NewGuid().ToString("N");
+    save.Stage(newer); save.Commit(newer);
+    save.Select(id);
+    if(!Listed(newer)||!Listed(id)||save.Current!=id)throw new Exception("Checkpoint selection failed");
+    const string bag="{\"m_SerializedItems\":[{\"m_PrefabName\":\"A\"},{\"m_PrefabName\":\"A\"},{\"m_PrefabName\":\"B\"}]}";
+    if(Checkpoints.MissingItems(bag,new[]{"A","B"})!="{\"m_SerializedItems\":[{\"m_PrefabName\":\"A\"}]}"||
+       Checkpoints.MissingItems(bag,new[]{"A","B","A"})!=null)throw new Exception("Duplicated inventory restore");
+    Console.WriteLine("PASS multiple committed checkpoints and duplicate-safe item recovery");
     h.SetDoor(room,false);
     Until(()=>!x.Doors[room]);
     File.WriteAllText(native,"changed");

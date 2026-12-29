@@ -12,13 +12,14 @@ public sealed class Pose {
     public float Y {get;set;}
     public float Z {get;set;}
     public float Yaw {get;set;}
+    public float Pitch {get;set;}
     public bool Hidden {get;set;}
     public bool Crouched {get;set;}
     public long Tick {get;set;}
     public Pose(string scene,float x,float y,float z,float yaw,bool hidden,bool crouched,long tick){
         Scene=scene;X=x;Y=y;Z=z;Yaw=yaw;Hidden=hidden;Crouched=crouched;Tick=tick;
     }
-    public bool Valid => Scene!=null && Scene.Length<=150 && float.IsFinite(X+Y+Z+Yaw) &&
+    public bool Valid => Scene!=null && Scene.Length<=150 && float.IsFinite(X+Y+Z+Yaw+Pitch) && Math.Abs(Pitch)<=90 &&
         Math.Max(Math.Max(Math.Abs(X),Math.Abs(Y)),Math.Abs(Z))<100000;
     public float Distance(Pose p)=>Scene!=p.Scene?float.PositiveInfinity:
         MathF.Sqrt(MathF.Pow(X-p.X,2)+MathF.Pow(Y-p.Y,2)+MathF.Pow(Z-p.Z,2));
@@ -62,6 +63,23 @@ public sealed class World : IDisposable {
     readonly Queue<(Packet,bool)> outgoing=new();
     readonly HashSet<int> guests=new();
     public readonly Dictionary<int,Pose> Others=new();
+    public readonly Dictionary<int,string> Outfits=new();
+    public static bool ValidClothes(string text){
+        if(text==null||text.Length>1500)return false;
+        if(text=="")return true;
+        var used=new HashSet<string>();
+        foreach(string slot in text.Split(';')){
+            if(slot.Length<10||slot.Length>68||slot[0]<'0'||slot[0]>'7'||slot[1]!=':'||
+                slot[2]<'0'||slot[2]>'3'||!slot.AsSpan(3).StartsWith(":GEAR_")||
+                !used.Add(slot.Substring(0,3))||!slot.Skip(9).All(c=>c=='_'||c>='0'&&c<='9'||c>='A'&&c<='Z'||c>='a'&&c<='z'))return false;
+        }
+        return true;
+    }
+    public void Wear(string snapshot){
+        if(!Connected||!ValidClothes(snapshot)||Outfits.TryGetValue(Id,out var previous)&&previous==snapshot)return;
+        Outfits[Id]=snapshot;
+        Queue(new("outfit",snapshot,Player:Id));
+    }
     public readonly Dictionary<int,double> LastSeen=new();
     public event Action<int,Packet> Story;
     public int GuestCount=>guests.Count;
@@ -99,13 +117,14 @@ public sealed class World : IDisposable {
             log($"Player {id} joined");Names[id]=name;
             if(!Host)return;
             guests.Add(id);
+            foreach(var pair in Outfits)Queue(new("outfit",pair.Value,Player:pair.Key));
             foreach(string key in opened)Queue(new("open",key));
             foreach(string key in quest)Queue(new("quest",key));
             SendDoors();
             Queue(new("ready",Player:id));
         };
         net.Left=id=>{
-            guests.Remove(id);Names.Remove(id);Departed?.Invoke(id);Others.Remove(id);LastSeen.Remove(id);
+            Outfits.Remove(id);guests.Remove(id);Names.Remove(id);Departed?.Invoke(id);Others.Remove(id);LastSeen.Remove(id);
             foreach(var k in leases.Where(p=>p.Value.owner==id).Select(p=>p.Key).ToArray())leases.Remove(k);
             if(!Host && id==0)Reset();
         };
@@ -116,6 +135,11 @@ public sealed class World : IDisposable {
             if(msg.Kind?.StartsWith("story:",StringComparison.Ordinal)==true){
                 if(msg.Key!=null && msg.Other!=null && msg.Key.Length<=180 && msg.Other.Length<=180)
                     Story?.Invoke(peer,msg);
+            }else if(msg.Kind=="outfit" && ValidClothes(msg.Key)){
+                int id=Host?peer:msg.Player;
+                if(id<0||id==Id)return;
+                Outfits[id]=msg.Key;
+                if(Host)Queue(new("outfit",msg.Key,Player:id));
             }else if(msg.Kind=="pose"){
                 var id=Host?peer:msg.Player;
                 if(id==Id || id<0 || msg.Position==null || !msg.Position.Valid)return;
@@ -127,7 +151,7 @@ public sealed class World : IDisposable {
         };
     }
     public void Restore(){
-        leases.Clear();opened.Clear();quest.Clear();LoadDoors();
+        Outfits.Clear();leases.Clear();opened.Clear();quest.Clear();LoadDoors();
         SendDoors();
         if(Host){
             opened.UnionWith(JsonSerializer.Deserialize<string[]>(File.ReadAllText(file)));
@@ -136,7 +160,7 @@ public sealed class World : IDisposable {
             foreach(var k in quest)Queue(new("quest",k));
         }
     }
-    void Reset(){Ready=false;Others.Clear();LastSeen.Clear();opened.Clear();quest.Clear();doors.Clear();outgoing.Clear();}
+    void Reset(){Ready=false;Outfits.Clear();Others.Clear();LastSeen.Clear();opened.Clear();quest.Clear();doors.Clear();outgoing.Clear();}
     static bool Valid(string k)=>!string.IsNullOrWhiteSpace(k)&&k.Length<=180&&!k.Any(char.IsControl);
     void Queue(Packet p,bool fast=false)=>outgoing.Enqueue((p,fast));
     void Announce(Packet msg){Queue(msg);Receive(msg);}

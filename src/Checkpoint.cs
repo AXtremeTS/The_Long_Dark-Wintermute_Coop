@@ -48,7 +48,68 @@ internal sealed class Checkpoints {
                 throw new InvalidDataException("Checkpoint integrity check failed");
         return hashes;
     }
-    public void Commit(string id){
+    public sealed class Slot {
+        public string Campaign {get;}
+        public string Id {get;}
+        public string Scene {get;}
+        public int Count {get;}
+        public bool Host {get;}
+        public DateTime Time {get;}
+        public Slot(string campaign,string id,string scene,int count,bool host,DateTime time){
+            Campaign=campaign;Id=id;Scene=scene;Count=count;Host=host;Time=time;
+        }
+    }
+    public static List<Slot> List(string root){
+        var slots=new List<Slot>();
+        if(!Directory.Exists(root))return slots;
+        foreach(var campaign in Directory.EnumerateDirectories(root)){
+            string code=Path.GetFileName(campaign);
+            if(!Guid.TryParseExact(code,"N",out _)||!Directory.Exists(Path.Combine(campaign,"Checkpoints")))continue;
+            var book=new Checkpoints(Path.Combine(campaign,"character"));
+            foreach(var path in Directory.EnumerateDirectories(book.folder)){
+                string id=Path.GetFileName(path);
+                try{
+                    if(!Guid.TryParseExact(id,"N",out _)||!File.Exists(Path.Combine(path,"manifest.json")))continue;
+                    string marker=Path.Combine(path,"committed.json");
+                    if(File.Exists(marker)){
+                        var slot=JsonSerializer.Deserialize<Slot>(File.ReadAllText(marker));
+                        if(slot!=null&&slot.Id==id&&slot.Campaign==code&&slot.Count>=2&&slot.Count<=3)slots.Add(slot);
+                    }else if(book.Current==id){
+                        // 0.2 builds only marked their most recent successful checkpoint.
+                        slots.Add(new Slot(code,id,"Legacy save",2,File.Exists(Path.Combine(path,"unlocked.json")),
+                            File.GetLastWriteTimeUtc(Path.Combine(path,"story1"))));
+                    }
+                }catch(Exception ex) when(ex is IOException or JsonException or UnauthorizedAccessException){}
+            }
+        }
+        return slots.OrderByDescending(s=>s.Time).ToList();
+    }
+    public static string MissingItems(string snapshot,IEnumerable<string> live){
+        var json=System.Text.Json.Nodes.JsonNode.Parse(snapshot);
+        var items=json["m_SerializedItems"].AsArray();
+        var remaining=new Dictionary<string,int>();
+        foreach(var key in live)remaining[key]=remaining.GetValueOrDefault(key)+1;
+        for(int i=items.Count-1;i>=0;i--){
+            string name=items[i]["m_PrefabName"].GetValue<string>();
+            if(remaining.TryGetValue(name,out int count)&&count>0){
+                remaining[name]=count-1;
+                items.RemoveAt(i);
+            }
+        }
+        return items.Count==0?null:json.ToJsonString();
+    }
+    public void Validate(string id)=>Verify(id);
+    public void Commit(string id,string scene="Episode 1",int count=2,bool host=true){
+        Verify(id);
+        var marker=Path.Combine(Dir(id),"committed.json");
+        if(!File.Exists(marker)){
+            var slot=new Slot(Path.GetFileName(root),id,scene,count,host,DateTime.UtcNow);
+            File.WriteAllText(marker+".tmp",JsonSerializer.Serialize(slot));
+            File.Move(marker+".tmp",marker);
+        }
+        Select(id);
+    }
+    public void Select(string id){
         Verify(id);
         string file=Path.Combine(folder,"current");
         File.WriteAllText(file+".pending",id);File.Move(file+".pending",file,true);

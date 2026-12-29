@@ -10,7 +10,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UObject=UnityEngine.Object;
 using Lock=Il2Cpp.Lock;
-[assembly:MelonInfo(typeof(WintermuteCoop.Mod),"Wintermute Co-op Lab","0.2.2","WintermuteCoop")]
+[assembly:MelonInfo(typeof(WintermuteCoop.Mod),"Wintermute Co-op Lab","0.3.0","WintermuteCoop")]
 [assembly:MelonGame("Hinterland","TheLongDark")]
 namespace WintermuteCoop;
 
@@ -26,9 +26,22 @@ public sealed partial class Mod:MelonMod {
     Avatars bodies;
     long ticks;
     double next,showAfter;
+#if wintermute
+    double nextOutfit;
+#endif
     bool needSpace=true,opening=true;
     string state="Starting";
-    string profile;
+    string profile,playerName,address,campaignId,resumeId;
+#if wintermute
+    bool choosing;
+#endif
+    static string Campaigns=>Path.Combine(Environment.CurrentDirectory,"Campaigns");
+    void UsePath(string root){
+        saves=Path.Combine(root,"character");
+        Directory.CreateDirectory(saves);
+        Directory.CreateDirectory(saves+"_NoSync");
+        Paths();
+    }
     void Log(string s)=>LoggerInstance.Msg(s);
     static string Env(string k)=>Environment.GetEnvironmentVariable("WMC_"+k);
     public override void OnInitializeMelon(){
@@ -38,14 +51,42 @@ public sealed partial class Mod:MelonMod {
         smoke=Env("SMOKE")=="1";
         try{
             profile=File.ReadAllText("lab.profile").Trim();
-            string campaign=Env("CAMPAIGN");
-            if(!Guid.TryParseExact(campaign,"N",out _))throw new InvalidDataException("Campaign ID");
-            string basePath=Path.Combine(dir,"Campaigns",campaign);
-            saves=Path.Combine(basePath,"character");
-            Directory.CreateDirectory(saves);
-            Directory.CreateDirectory(saves+"_NoSync");
             Patch(typeof(PersistentDataPath),"Init",null,nameof(Paths));
-            Paths();
+#if wintermute
+            Patch(typeof(Panel_MainMenu),"Update",nameof(MenuInput),null);
+            if(Env("ROLE")=="menu"){
+                UsePath(Path.Combine(dir,"FrontEnd"));
+                choosing=true;
+                Application.runInBackground=true;
+                return;
+            }
+#endif
+            StartSession(Env("ROLE")=="host",Env("ADDRESS"),Env("PLAYER"),Env("CAMPAIGN"),Env("RESUME"),int.Parse(Env("PEERS"))+1);
+        }catch(Exception e){Fatal(e);}
+    }
+    void StartSession(bool host,string ip,string name,string campaign,string checkpoint,int count){
+            if(!Guid.TryParseExact(campaign,"N",out _))throw new InvalidDataException("Campaign ID");
+            partySize=count;playerName=name;address=ip;campaignId=campaign;
+            resumeId=string.IsNullOrWhiteSpace(checkpoint)?null:checkpoint;
+            string basePath=Path.Combine(Campaigns,campaign);
+            UsePath(basePath);
+            if(resumeId!=null){
+                var book=new Checkpoints(saves);
+                var slot=Checkpoints.List(Campaigns).FirstOrDefault(s=>s.Campaign==campaign&&s.Id==resumeId&&(s.Host==host||s.Scene=="Legacy save"&&!s.Host));
+                if(slot==null || (slot.Scene!="Legacy save"&&slot.Count!=count))
+                    throw new InvalidDataException("This PC needs the matching co-op checkpoint and role.");
+                book.Validate(resumeId);
+                if(File.Exists(Path.Combine(saves,"story1")))
+                    File.Copy(Path.Combine(saves,"story1"),Path.Combine(basePath,"before-load.bak"),true);
+                book.Restore(resumeId);
+            }
+#if wintermute
+            if(choosing){
+                SaveGameSlotHelper.ClearSaveSlotsLists();
+                SaveGameSlots.ReInit();
+                SaveGameSlots.LoadAllSavedGameFiles();
+            }
+#endif
             Patch(typeof(Lock),"IsLocked",nameof(CheckLock),null);
             Patch(typeof(Lock),"Deserialize",null,nameof(RestoreLock));
             #if wintermute
@@ -55,8 +96,7 @@ public sealed partial class Mod:MelonMod {
 #else
                 Patch(typeof(Lock),"FinishForceLock",null,nameof(EndFive));
 #endif
-            net=new Session(Path.GetFullPath(File.Exists("13bit/TLDMultiplayer.dll")?"13bit/TLDMultiplayer.dll":"../../../Mods/TLDMultiplayer.dll"),profile+"-3-"+Env("PEERS")+"-"+campaign,Env("PLAYER"),Log,PartySize);
-            bool host=Env("ROLE")=="host";
+            net=new Session(Path.GetFullPath(File.Exists("13bit/TLDMultiplayer.dll")?"13bit/TLDMultiplayer.dll":"../../../Mods/TLDMultiplayer.dll"),profile+"-4-"+(count-1)+"-"+(resumeId??campaign),playerName,Log,PartySize);
             world=new World(net,host,basePath,Log);
 #if wintermute
             InstallLobby();
@@ -70,13 +110,22 @@ public sealed partial class Mod:MelonMod {
             world.Denied+=Deny;
             world.Unlocked+=Apply;
             bodies=new Avatars(net.Library,Log);
+#if wintermute
+            bodies.Clothes=new Wardrobe(net.Library,HarmonyInstance,Log);
+            if(smoke)world.Story+=(peer,p)=>{
+                if(world.Host && p.Kind=="story:shirt")shirtSeen.Add(peer);
+                if(world.Host && p.Kind=="story:sweater")sweaterSeen.Add(peer);
+            };
+#endif
             int port=int.Parse(Env("PORT"));
             if(host){if(!net.Host(port))throw new IOException("Could not host");}
-            else net.Join(Env("ADDRESS"),port);
+            else net.Join(address,port);
             Application.runInBackground=true;
             started=true;
+#if wintermute
+            choosing=false;
+#endif
             Log("Ready "+profile+" / "+saves);
-        }catch(Exception e){Fatal(e);}
     }
     void Fatal(Exception e){
         started=false;
@@ -176,20 +225,31 @@ public sealed partial class Mod:MelonMod {
         bodies.Hide();
     }
     public override void OnUpdate(){
+#if wintermute
+        if(choosing){FrontUpdate();return;}
+#endif
         if(!started)return;
         try{
+            if(smoke&&File.Exists("stop.txt")){net.Dispose();Environment.Exit(0);}
             if(!Application.runInBackground)Application.runInBackground=true;
+#if wintermute
+            bodies.ResetLook();
+#endif
             world.Poll();
 #if wintermute
             if(requested&&opening&&(BrightnessCalibration.IsShowing() || InterfaceManager.IsBrightnessCalibrationActive()))
                 FinishCalibration();
-            if(requested&&!released)WaitForIntro();
+            if(requested&&!released){
+                WaitForIntro();
+                if(resumeId!=null&&!released)return;
+            }
 #endif
             if(!loaded){
                 loaded=true;
                 Log("First frame after setup");
                 if(smoke){
                     bodies.Probe();
+
                     var obj=new GameObject("WM test door");
                     obj.SetActive(false);
                     UObject.DontDestroyOnLoad(obj);
@@ -244,12 +304,49 @@ public sealed partial class Mod:MelonMod {
     #if episode5
     bool StoryProbe()=>throw new NotSupportedException("Episode One requires the wintermute build");
 #else
+    readonly HashSet<int> shirtSeen=new(),sweaterSeen=new();
+    GearItem sweater;
+    int outfitStep;
+    double outfitDeadline;
+    bool ProbeClothing(){
+        if(PartySize==1||outfitStep==3||restoredAt!=0)return true;
+        if(outfitDeadline==0)outfitDeadline=world.Now+60;
+        if(world.Now>outfitDeadline)throw new Exception("No confirmed clothing change");
+        if(world.Host){
+            var pm=GameManager.GetPlayerManagerComponent();
+            if(outfitStep==0){
+                sweater=pm.GetClothingInSlot(ClothingRegion.Chest,(ClothingLayer)1);
+                if(!sweater)throw new Exception("No starting sweater");
+                pm.TakeOffClothingItem(sweater);outfitStep=1;
+            }else if(outfitStep==1 && shirtSeen.Count==PartySize-1){
+                pm.PutOnClothingItem(sweater,(ClothingLayer)1);outfitStep=2;
+            }else if(outfitStep==2 && sweaterSeen.Count==PartySize-1){
+                Log("PASS other players saw shirt then sweater");outfitStep=3;
+            }
+        }else if(outfitStep==0&&bodies.Shows(0,"GEAR_WillShirtStart")){
+            world.Signal("shirt");outfitStep=1;
+        }else if(outfitStep==1&&bodies.Shows(0,"GEAR_WillSweaterStart")){
+            world.Signal("sweater");outfitStep=3;
+        }
+        return outfitStep==3;
+    }
     double menuSince,probeLog;
     bool requested,saved,fastForward,tryDeath;
     double restoredAt;
     double saveAt;
     bool StoryProbe(){
         if(!requested){StartParty();return false;}
+        if(resumeId!=null){
+            Frame();
+            if(!released||!SceneReady()||world.Now<showAfter+3)return false;
+            if(SaveGameSystem.GetCurrentSaveName()!="story1")throw new InvalidDataException("Resume slot");
+            int tools=GameManager.GetInventoryComponent().NumGearInInventory("GEAR_Prybar");
+            if(world.Others.Keys.Any(id=>!bodies.Dressed(id)))return false;
+            if(tools!=(world.Host?1:0))Log("Current inventory prybar="+GameManager.GetInventoryComponent().Serialize().Contains("Prybar"));
+            if(tools!=(world.Host?1:0))throw new InvalidDataException("Resume inventory "+tools+" host="+world.Host);
+            if(!File.Exists("ready.txt"))Log("PASS resumed "+resumeId+" prybar="+tools);
+            return true;
+        }
         Frame();
         if(tryDeath && down.ContainsKey(0) && world.Now-saveAt>6){Log("Test give up");RequestAid("giveup",0);}
         if(released && !fastForward && Clock-releaseAt>3000 && MoviePlayer.IsPlaying() && MoviePlayer.GetCurrentMovieDurationSeconds()>120){
@@ -276,7 +373,7 @@ public sealed partial class Mod:MelonMod {
         }
         if(world.Now<saveAt+4 || SaveGameSystem.IsAsyncSavePending(SaveGameSystem.GetCurrentSaveName()))return false;
         if(checkpoints.Current==null)return false;
-        if(!ProbeHangarDoor())return false;
+        if(!ProbeClothing()||world.Now-saveAt<23||!ProbeHangarDoor())return false;
         if(!tryDeath && world.Host){
             tryDeath=true;
             GameManager.GetInventoryComponent().RemoveGearFromInventory("GEAR_Prybar",1);
@@ -303,7 +400,7 @@ public sealed partial class Mod:MelonMod {
     }
     void Frame(){
         double now=world.Now;
-        state=world.Connected?$"Co-op lab | {1+world.Others.Count}/{PartySize}":"Waiting for connection";
+        state=world.Connected?$"Co-op    {1+world.Others.Count} / {PartySize}"+(world.Host?"    F6 Save":""):"Waiting for connection";
         if(!world.Connected || !SceneReady()){bodies.Hide();showAfter=now+1;return;}
         var player=GameManager.GetPlayerManagerComponent();
         if(opening||InSequence(player)||dialogue!=null){
@@ -316,9 +413,19 @@ public sealed partial class Mod:MelonMod {
         if(needSpace && now>=showAfter && player.GetControlMode()==PlayerControlMode.Normal)
             Separate(player,t,scene);
         var pose=new Pose(scene,v.x,v.y,v.z,t.eulerAngles.y,now<showAfter,player.PlayerIsCrouched(),++ticks);
+#if wintermute
+        var eye=GameManager.GetMainCamera();
+        if(eye)pose.Pitch=Mathf.Clamp(Mathf.DeltaAngle(0,eye.transform.eulerAngles.x),-85,85);
+#endif
         if(now>=next){next=now+0.067;world.Move(pose);}
 #if wintermute
-        if(!opening)DoorFrame(pose);
+        if(!opening){
+            DoorFrame(pose);
+            if(now>=nextOutfit && !pose.Hidden){
+                nextOutfit=now+0.25;
+                world.Wear(Wardrobe.Capture(player));
+            }
+        }
 #endif
         RescueFrame(pose);
         if(down.Count==0)StoryFrame(pose);
@@ -328,10 +435,14 @@ public sealed partial class Mod:MelonMod {
         bodies.Frame(world,pose);
     }
     public override void OnLateUpdate(){
+#if wintermute
+        if(started)bodies.Look(world);
+#endif
         if(started && (!SceneReady() || InSequence(GameManager.GetPlayerManagerComponent())))bodies.Hide();
     }
     public override void OnGUI(){
         #if wintermute
+        if(choosing){DrawFront();return;}
         if(self!=null && started && (!requested||!released)){
             if(!smoke || Env("STORY")=="1")DrawLobby();
             return;

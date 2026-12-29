@@ -29,10 +29,10 @@ public sealed partial class Mod {
         Patch(typeof(MoviePlayer),"Update",nameof(HoldIntro),null);
         Patch(typeof(MoviePlayer),"CheckForInterrupt",nameof(ProtectIntro),null);
         Patch(typeof(GameManager),"PauseWhenFocusLost",nameof(KeepSessionRunning),null);
-        Patch(typeof(Panel_MainMenu),"Update",nameof(MenuInput),null);
     }
     static bool KeepSessionRunning(bool __0)=>!__0 || self?.started!=true || self.world?.Connected!=true;
-    static bool MenuInput()=>self.launch || !self.started || self.menuSince==0 || self.smoke && Env("STORY")!="1";
+    static bool MenuInput(Panel_MainMenu __instance)=>self.launch || (!self.choosing&&!self.started) ||
+        !__instance.HasFadedIn() || self.smoke && Env("STORY")!="1";
     static bool ProtectIntro()=>!self.started || !self.opening || !self.requested;
     static bool HoldIntro(MoviePlayer __instance){
         if(!self.started || !self.requested || self.released)return true;
@@ -97,7 +97,7 @@ public sealed partial class Mod {
         }
     }
     void PublishRoster(){
-        roster.Clear();roster[0]=Env("PLAYER");
+        roster.Clear();roster[0]=playerName;
         foreach(var pair in world.Names)roster[pair.Key]=pair.Value;
         world.Signal("roster",string.Join(";",roster.Select(p=>p.Key+"/"+(readyPlayers.Contains(p.Key)?"1":"0")+"/"+Clean(p.Value))));
     }
@@ -131,13 +131,14 @@ public sealed partial class Mod {
         if(!world.Connected){
             if(!world.Host && !net.Connected){
                 if(retryAt==0)retryAt=world.Now+15;
-                if(world.Now>=retryAt){net.Join(Env("ADDRESS"),int.Parse(Env("PORT")));retryAt=world.Now+15;}
+                if(world.Now>=retryAt){net.Join(address,int.Parse(Env("PORT")));retryAt=world.Now+15;}
             }
             return;
         }
         retryAt=0;
         if(!GameManager.IsMainMenuActive())return;
         FinishCalibration();
+        if(!smoke)BindMenu();
         if(menuSince==0)menuSince=world.Now;
         if(world.Now-menuSince<4)return;
         if(world.Now>=next){
@@ -160,12 +161,34 @@ public sealed partial class Mod {
         requested=true;waitingSince=world.Now;
         GameManager.GetExperienceModeManagerComponent().SetExperienceModeType(ExperienceModeType.Story);
         SaveGameSystem.m_CurrentEpisode=Episode.One;
-        menu.OnNewEpisode("Wintermute Co-op Lab");
+        if(resumeId==null)menu.OnNewEpisode("Wintermute Co-op Lab");
+        else{
+            SaveGameSlotHelper.RefreshSaveSlots(SaveSlotType.STORY,true);
+            var info=SaveGameSlotHelper.GetSaveSlotInfo(SaveSlotType.STORY,"story1");
+            Log("Opening shared checkpoint "+resumeId+" slot="+(info!=null));
+            if(info==null||!menu.OnLoadStory(info))FailLobby("Unable to load this story save.");
+        }
     }
     void WaitForIntro(){
         if(failure!=null)return;
         if(!world.Connected || world.Now-waitingSince>120){FailLobby("Loading timed out. Restart the room.");return;}
-        if(!videoReady && Clock-lastTrace>2000){
+        if(smoke&&resumeId!=null&&Clock-lastTrace>2000){
+            lastTrace=Clock;
+            var bag=GameManager.GetInventoryComponent();
+            Log("Resume scene="+UnityEngine.SceneManagement.SceneManager.GetActiveScene().name+" story="+GameManager.IsStoryMode()+" menu="+GameManager.IsMainMenuActive()+" screenReady="+SceneReady()+" slot="+SaveGameSystem.GetCurrentSaveName()+" pry="+(bag?bag.NumGearInInventory("GEAR_Prybar"):-1));
+        }
+        if(resumeId!=null&&!videoReady && loadedBag!=null && SceneReady() && world.Now>=showAfter &&
+           !GameManager.IsMainMenuActive() && UnityEngine.SceneManagement.SceneManager.GetActiveScene().name is not ("MainMenu" or "Empty") && SaveGameSystem.GetCurrentSaveName()=="story1"){
+            try{CheckBag();}
+            catch(Exception ex) when(!smoke){
+                Log("Cannot restore local inventory "+ex);
+                FailLobby("Inventory could not load. Try an earlier checkpoint.");
+                return;
+            }
+            videoReady=true;opening=false;videoSince=world.Now;
+            Log("Checkpoint ready "+resumeId);
+        }
+        if(resumeId==null&&!videoReady && Clock-lastTrace>2000){
             lastTrace=Clock;
             Log("Loading film state "+MoviePlayer.m_State+" file "+MoviePlayer.m_Filename+
                 " buffered "+(MoviePlayer.m_Player && MoviePlayer.m_Player.isPrepared));
@@ -182,46 +205,48 @@ public sealed partial class Mod {
         }
         if(videoReady && releaseAt>0 && Clock>=releaseAt){
             if(smoke && !world.Host && world.Now-videoSince<2.9 && PartySize>1)throw new InvalidOperationException("Premature movie release");
+            if(resumeId!=null){
+                checkpoints.Select(resumeId);showAfter=world.Now+1;needSpace=true;
+            }
             released=true;
             Log("Intro released at host clock "+(Clock+offset)+" ms, target "+(releaseAt+offset));
         }
     }
     void DrawLobby(){
-        if(!smoke && !launch){Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
-        int depth=GUI.depth;GUI.depth=-10000;
-        var original=GUI.color;
-        GUI.color=Color.black;
-        GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
-        GUI.color=Color.white;
-        float w=Math.Min(Screen.width-20,540), x=(Screen.width-w)/2, y=Math.Max(4,(Screen.height-370)/2);
-        var style=new GUIStyle(GUI.skin.label){fontSize=17,alignment=TextAnchor.MiddleCenter,richText=false};
-        void Label(float dy,string text,int size=17){
-            style.fontSize=size;GUI.Label(new Rect(x,y+dy,w,37),text,style);
-        }
-        Label(0,"WINTERMUTE   /   EPISODE ONE",22);
-        if(failure!=null){Label(135,failure);if(GUI.Button(new Rect(x+100,y+210,w-200,42),"Exit"))Application.Quit();}
-        else if(launch){
+        if(!smoke&&(!launch||failure!=null)){Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
+        BeginMenu(launch?(resumeId==null?"NEW GAME":"LOADING SAVE"):"EPISODE ONE",launch);
+        if(failure!=null){
+            Text(0,143,failure,16,630,true);
+            if(Button(0,204,400,"EXIT"))Application.Quit();
+        }else if(launch){
             int n=world.Host?prepared.Count:loadCount;
-            Label(132,releaseAt>0?"Starting together...":"Loading   "+n+" / "+PartySize);
-            Label(175,videoReady?"Waiting for the group":"Preparing the opening movie",14);
+            Text(0,144,releaseAt>0?"STARTING TOGETHER":"LOADING    "+n+" / "+PartySize,25);
+            Text(0,193,videoReady?"Waiting for players":resumeId!=null?"Restoring your character":"Preparing the opening movie",17,400,true);
         }else{
-            Label(45,(world.Host?"HOST":"GUEST")+"    /    "+roster.Count+" of "+PartySize+" players",15);
+            Text(0,105,(world.Host?"HOST":"GUEST")+"    /    "+roster.Count+" OF "+PartySize+" PLAYERS",16,400,true);
             int i=0;
             foreach(var pair in roster.OrderBy(p=>p.Key)){
-                Label(94+i++*37,Clean(pair.Value)+(pair.Key==world.Id?" (you)":"")+
-                    (pair.Key==0?"   Host":"")+"     "+(readyPlayers.Contains(pair.Key)?"Ready":"Waiting"));
+                int row=145+i++*35;
+                Text(0,row,Clean(pair.Value)+(pair.Key==world.Id?"  (you)":""),18,235);
+                Text(247,row,readyPlayers.Contains(pair.Key)?"READY":"WAITING",16,150,true);
             }
-            if(!world.Connected)Label(128,"Waiting for connection...");
-            var enabled=GUI.enabled;
-            GUI.enabled=world.Connected && menuSince>0 && world.Now-menuSince>=4 && (world.Host||bestRtt<long.MaxValue);
-            if(GUI.Button(new Rect(x+28,y+232,w/2-36,48),localReady?"Unready":"Ready"))ToggleReady();
-            GUI.enabled=CanStart;
-            if(GUI.Button(new Rect(x+w/2+8,y+232,w/2-36,48),world.Host?"Start game":"Host starts"))startClicked=true;
-            GUI.enabled=enabled;
-            Label(285,"Everyone must be ready before the host can start.",14);
-            if(GUI.Button(new Rect(x+w/2-72,y+330,144,30),"Leave room"))Application.Quit();
+            if(!world.Connected)Text(0,157,"Connecting to the host...",19);
+            if(world.Host){
+                if(Button(0,251,390,"COPY ROOM CODE")){
+                    try{GUIUtility.systemCopyBuffer=RoomCode;notice="Room code copied";}
+                    catch(Exception){notice="Clipboard unavailable";}
+                }
+                Text(0,290,address+"|"+PartySize+"|"+campaignId,14,410,true);
+                Text(0,309,resumeId==null?(notice==""?"Share the code privately":notice):"|"+resumeId,14,410,true);
+                if(resumeId!=null&&notice!="")Text(0,387,notice,14,400,true);
+            }
+            bool canReady=world.Connected&&menuSince>0&&world.Now-menuSince>=4&&(world.Host||bestRtt<long.MaxValue);
+            if(Button(0,342,160,localReady?"UNREADY":"READY",canReady))ToggleReady();
+            if(world.Host&&Button(163,342,230,resumeId==null?"START GAME":"LOAD SAVE",CanStart))startClicked=true;
+            if(!world.Host)Text(163,345,"Host starts the game",15,240,true);
+            if(Button(0,421,400,"QUIT"))Application.Quit();
         }
-        GUI.color=original;GUI.depth=depth;
+        EndMenu();
     }
 }
 #endif

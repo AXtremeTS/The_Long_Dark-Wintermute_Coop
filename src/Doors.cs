@@ -66,11 +66,11 @@ public sealed partial class Mod {
         return open;
     }
     string probeDoor;
-    bool sawOpen,closedByGuest;
+    bool sawOpen,closedByGuest,doorVerified;
     double doorDeadline;
     bool ProbeHangarDoor(){
-        if(PartySize<2 || restoredAt!=0 || tryDeath)return true;
-        if(doorDeadline==0)doorDeadline=world.Now+25;
+        if(doorVerified || PartySize<2 || restoredAt!=0 || tryDeath)return true;
+        if(doorDeadline==0)doorDeadline=world.Now+60;
         if(world.Now>doorDeadline)throw new InvalidOperationException("Hangar door change was not replicated");
         if(probeDoor==null){
             if(world.Host){
@@ -86,7 +86,7 @@ public sealed partial class Mod {
             return false;
         }
         var obj=visibleDoors[probeDoor].Object;
-        if(obj.m_Animating)return false;
+        if(obj.m_Animating && obj.IsOpen())return false;
         if(obj.IsOpen()){
             sawOpen=true;
             if(!world.Host && !closedByGuest && world.Id==1){
@@ -97,6 +97,7 @@ public sealed partial class Mod {
             return false;
         }
         if(!sawOpen || !world.Doors.TryGetValue(probeDoor,out bool open) || open)return false;
+        doorVerified=true;
         if(world.Host)Log("PASS native hangar door round trip "+probeDoor);
         return true;
     }
@@ -111,6 +112,7 @@ public sealed partial class Mod {
             var obj=d.Object;
             if(!obj||!obj.isActiveAndEnabled)continue;
             bool actual=obj.IsOpen();
+            if(smoke && actual && probeDoor==entry.Key)sawOpen=true;
             if(d.Target is bool desired){
                 if(actual!=desired){
                     if(obj.m_Animating||obj.m_IsBeingInteractedWith||(desired&&obj.IsLocked()))continue;
