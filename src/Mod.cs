@@ -10,7 +10,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UObject=UnityEngine.Object;
 using Lock=Il2Cpp.Lock;
-[assembly:MelonInfo(typeof(WintermuteCoop.Mod),"Wintermute Co-op Lab","0.2.0","WintermuteCoop")]
+[assembly:MelonInfo(typeof(WintermuteCoop.Mod),"Wintermute Co-op Lab","0.2.2","WintermuteCoop")]
 [assembly:MelonGame("Hinterland","TheLongDark")]
 namespace WintermuteCoop;
 
@@ -55,11 +55,12 @@ public sealed partial class Mod:MelonMod {
 #else
                 Patch(typeof(Lock),"FinishForceLock",null,nameof(EndFive));
 #endif
-            net=new Session(Path.GetFullPath(File.Exists("13bit/TLDMultiplayer.dll")?"13bit/TLDMultiplayer.dll":"../../../Mods/TLDMultiplayer.dll"),profile+"-2-"+Env("PEERS")+"-"+campaign,Env("PLAYER"),Log,PartySize);
+            net=new Session(Path.GetFullPath(File.Exists("13bit/TLDMultiplayer.dll")?"13bit/TLDMultiplayer.dll":"../../../Mods/TLDMultiplayer.dll"),profile+"-3-"+Env("PEERS")+"-"+campaign,Env("PLAYER"),Log,PartySize);
             bool host=Env("ROLE")=="host";
             world=new World(net,host,basePath,Log);
 #if wintermute
             InstallLobby();
+            InstallDoors();
 #endif
             InstallStory();
             InstallQuest(basePath);
@@ -167,6 +168,9 @@ public sealed partial class Mod:MelonMod {
     public override void OnSceneWasInitialized(int buildIndex,string sceneName){
         if(!started)return;
         Log("Scene "+sceneName);
+#if wintermute
+        ClearDoors();
+#endif
         if(sceneName=="Hangar")opening=false;
         showAfter=world.Now+2;
         bodies.Hide();
@@ -174,8 +178,11 @@ public sealed partial class Mod:MelonMod {
     public override void OnUpdate(){
         if(!started)return;
         try{
+            if(!Application.runInBackground)Application.runInBackground=true;
             world.Poll();
 #if wintermute
+            if(requested&&opening&&(BrightnessCalibration.IsShowing() || InterfaceManager.IsBrightnessCalibrationActive()))
+                FinishCalibration();
             if(requested&&!released)WaitForIntro();
 #endif
             if(!loaded){
@@ -245,11 +252,14 @@ public sealed partial class Mod:MelonMod {
         if(!requested){StartParty();return false;}
         Frame();
         if(tryDeath && down.ContainsKey(0) && world.Now-saveAt>6){Log("Test give up");RequestAid("giveup",0);}
-        if(released && !fastForward && world.Now-menuSince>10 && MoviePlayer.IsPlaying() && MoviePlayer.GetCurrentMovieDurationSeconds()>120){
-            fastForward=true;Log("Test only: seek near end of opening title");MoviePlayer.Seek(119);
+        if(released && !fastForward && Clock-releaseAt>3000 && MoviePlayer.IsPlaying() && MoviePlayer.GetCurrentMovieDurationSeconds()>120){
+            fastForward=true;Log("Test only: seek near end of opening title");MoviePlayer.m_Player.time=119;
         }
         if(world.Now>probeLog){
             probeLog=world.Now+3;
+            if(opening && SceneReady() && CinematicManager.s_IsCutsceneActive &&
+                (BrightnessCalibration.IsShowing() || InterfaceManager.IsBrightnessCalibrationActive()))
+                throw new InvalidOperationException("Brightness calibration leaked into the opening cinematic");
             Log("Movie="+MoviePlayer.IsPlaying()+" duration="+MoviePlayer.GetCurrentMovieDurationSeconds());
             Log("Story probe "+UnityEngine.SceneManagement.SceneManager.GetActiveScene().name+
                 " slot="+SaveGameSystem.GetCurrentSaveName()+" story="+GameManager.IsStoryMode()+" menu="+GameManager.IsMainMenuActive()+" ready="+SceneReady()+" cinematic="+CinematicManager.s_IsCutsceneActive+" mode="+(GameManager.GetPlayerManagerComponent()?GameManager.GetPlayerManagerComponent().GetControlMode().ToString():"none"));
@@ -266,6 +276,7 @@ public sealed partial class Mod:MelonMod {
         }
         if(world.Now<saveAt+4 || SaveGameSystem.IsAsyncSavePending(SaveGameSystem.GetCurrentSaveName()))return false;
         if(checkpoints.Current==null)return false;
+        if(!ProbeHangarDoor())return false;
         if(!tryDeath && world.Host){
             tryDeath=true;
             GameManager.GetInventoryComponent().RemoveGearFromInventory("GEAR_Prybar",1);
@@ -292,7 +303,7 @@ public sealed partial class Mod:MelonMod {
     }
     void Frame(){
         double now=world.Now;
-        state=world.Connected?$"Co-op lab | {1+world.Others.Count}/3":"Waiting for connection";
+        state=world.Connected?$"Co-op lab | {1+world.Others.Count}/{PartySize}":"Waiting for connection";
         if(!world.Connected || !SceneReady()){bodies.Hide();showAfter=now+1;return;}
         var player=GameManager.GetPlayerManagerComponent();
         if(opening||InSequence(player)||dialogue!=null){
@@ -306,6 +317,9 @@ public sealed partial class Mod:MelonMod {
             Separate(player,t,scene);
         var pose=new Pose(scene,v.x,v.y,v.z,t.eulerAngles.y,now<showAfter,player.PlayerIsCrouched(),++ticks);
         if(now>=next){next=now+0.067;world.Move(pose);}
+#if wintermute
+        if(!opening)DoorFrame(pose);
+#endif
         RescueFrame(pose);
         if(down.Count==0)StoryFrame(pose);
         if(!pose.Hidden)QuestFrame();

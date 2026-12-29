@@ -40,7 +40,23 @@ public sealed class World : IDisposable {
     readonly Dictionary<string,(int owner,double end)> leases=new();
     readonly HashSet<string> opened=new();
     readonly HashSet<string> quest=new();
-    readonly string questFile;
+    readonly string questFile,doorFile;
+    readonly Dictionary<string,bool> doors=new();
+    public IReadOnlyDictionary<string,bool> Doors=>doors;
+    // Validate a guest's request against the host's live door before broadcasting.
+    public Func<int,string,bool,bool?> ResolveDoor;
+    public event Action<string,bool> DoorChanged;
+    void LoadDoors(){
+        doors.Clear();
+        if(!Host || !File.Exists(doorFile))return;
+        foreach(var pair in JsonSerializer.Deserialize<Dictionary<string,bool>>(File.ReadAllText(doorFile))){
+            if(!Valid(pair.Key))throw new InvalidDataException("Invalid door key");
+            doors.Add(pair.Key,pair.Value);
+        }
+    }
+    void SendDoors(){
+        foreach(var pair in doors)Queue(new("door",pair.Key,pair.Value?"1":"0"));
+    }
     public IEnumerable<string> Quest=>quest;
     public event Action<string> QuestAdded;
     readonly Queue<(Packet,bool)> outgoing=new();
@@ -68,6 +84,8 @@ public sealed class World : IDisposable {
         Directory.CreateDirectory(directory);
         file=Path.Combine(directory,"unlocked.json");
         questFile=Path.Combine(directory,"quest.json");
+        doorFile=Path.Combine(directory,"doors.json");
+        LoadDoors();
         if(host && File.Exists(questFile)){
             quest.UnionWith(JsonSerializer.Deserialize<string[]>(File.ReadAllText(questFile)));
             if(quest.Any(k=>!Valid(k)))throw new InvalidDataException("Bad quest record");
@@ -83,6 +101,7 @@ public sealed class World : IDisposable {
             guests.Add(id);
             foreach(string key in opened)Queue(new("open",key));
             foreach(string key in quest)Queue(new("quest",key));
+            SendDoors();
             Queue(new("ready",Player:id));
         };
         net.Left=id=>{
@@ -108,7 +127,8 @@ public sealed class World : IDisposable {
         };
     }
     public void Restore(){
-        leases.Clear();opened.Clear();quest.Clear();
+        leases.Clear();opened.Clear();quest.Clear();LoadDoors();
+        SendDoors();
         if(Host){
             opened.UnionWith(JsonSerializer.Deserialize<string[]>(File.ReadAllText(file)));
             quest.UnionWith(JsonSerializer.Deserialize<string[]>(File.ReadAllText(questFile)));
@@ -116,12 +136,15 @@ public sealed class World : IDisposable {
             foreach(var k in quest)Queue(new("quest",k));
         }
     }
-    void Reset(){Ready=false;Others.Clear();LastSeen.Clear();opened.Clear();quest.Clear();outgoing.Clear();}
+    void Reset(){Ready=false;Others.Clear();LastSeen.Clear();opened.Clear();quest.Clear();doors.Clear();outgoing.Clear();}
     static bool Valid(string k)=>!string.IsNullOrWhiteSpace(k)&&k.Length<=180&&!k.Any(char.IsControl);
     void Queue(Packet p,bool fast=false)=>outgoing.Enqueue((p,fast));
     void Announce(Packet msg){Queue(msg);Receive(msg);}
     void Receive(Packet msg){
-        if(msg.Kind=="quest" && Valid(msg.Key)){
+        if(msg.Kind=="door" && Valid(msg.Key) && msg.Other is "1" or "0"){
+            doors[msg.Key]=msg.Other=="1";
+            DoorChanged?.Invoke(msg.Key,doors[msg.Key]);
+        }else if(msg.Kind=="quest" && Valid(msg.Key)){
             if(quest.Add(msg.Key))QuestAdded?.Invoke(msg.Key);
         }else if(msg.Kind=="open" && Valid(msg.Key)){
             if(opened.Add(msg.Key))Unlocked?.Invoke(msg.Key);
@@ -135,6 +158,17 @@ public sealed class World : IDisposable {
         if(!Valid(p.Key))return;
         bool active=leases.TryGetValue(p.Key,out var lease)&&lease.end>Now;
         switch(p.Kind){
+        case "turnDoor" when p.Other is "1" or "0":
+            bool? accepted=id==0?p.Other=="1":ResolveDoor?.Invoke(id,p.Key,p.Other=="1");
+            if(!accepted.HasValue)return;
+            if(!doors.TryGetValue(p.Key,out var previous) || previous!=accepted.Value){
+                var snapshot=new Dictionary<string,bool>(doors){[p.Key]=accepted.Value};
+                File.WriteAllText(doorFile+".new",JsonSerializer.Serialize(snapshot));
+                File.Move(doorFile+".new",doorFile,true);
+            }
+            // Repeat the authoritative state even for equal requests to correct prediction.
+            Announce(new("door",p.Key,accepted.Value?"1":"0"));
+            break;
         case "collect":
             if(!quest.Contains(p.Key)){
                 File.WriteAllText(questFile+".new",JsonSerializer.Serialize(quest.Append(p.Key).ToArray()));
@@ -164,6 +198,7 @@ public sealed class World : IDisposable {
         }
     }
     void Request(Packet p){if(!Connected)return;if(Host)Authority(0,p);else Queue(p);}
+    public void SetDoor(string key,bool open)=>Request(new("turnDoor",key,open?"1":"0"));
     public void Collect(string key)=>Request(new("collect",key));
     public void Ask(string key)=>Request(new("ask",key));
     public void Cancel(string key)=>Request(new("cancel",key));

@@ -28,8 +28,10 @@ public sealed partial class Mod {
         };
         Patch(typeof(MoviePlayer),"Update",nameof(HoldIntro),null);
         Patch(typeof(MoviePlayer),"CheckForInterrupt",nameof(ProtectIntro),null);
+        Patch(typeof(GameManager),"PauseWhenFocusLost",nameof(KeepSessionRunning),null);
         Patch(typeof(Panel_MainMenu),"Update",nameof(MenuInput),null);
     }
+    static bool KeepSessionRunning(bool __0)=>!__0 || self?.started!=true || self.world?.Connected!=true;
     static bool MenuInput()=>self.launch || !self.started || self.menuSince==0 || self.smoke && Env("STORY")!="1";
     static bool ProtectIntro()=>!self.started || !self.opening || !self.requested;
     static bool HoldIntro(MoviePlayer __instance){
@@ -109,6 +111,21 @@ public sealed partial class Mod {
         }else world.Signal("ready",localReady?"1":"0");
         Log("Ready toggle "+world.Id+" "+localReady);
     }
+    // A fresh isolated profile starts in the day/night comparison. The lobby
+    // covers that panel, so the player cannot dismiss it before OnNewEpisode.
+    void FinishCalibration(){
+        var options=InterfaceManager.GetPanel<Panel_OptionsMenu>();
+        if(!options)return;
+        if(options.m_State!=null && !options.m_State.m_DoneBrightnessAdjustment)
+            options.m_State.m_DoneBrightnessAdjustment=true;
+        if(options.m_IsShowingBrightnessCalibration || InterfaceManager.IsBrightnessCalibrationActive()){
+            options.ToggleGameCameraForBrightness(false);
+            options.m_IsShowingBrightnessCalibration=false;
+            options.Enable(false);
+            Log("Closed first-run brightness panel");
+        }
+        if(BrightnessCalibration.IsShowing())BrightnessCalibration.Show(false);
+    }
     void StartParty(){
         if(failure!=null)return;
         if(!world.Connected){
@@ -120,6 +137,7 @@ public sealed partial class Mod {
         }
         retryAt=0;
         if(!GameManager.IsMainMenuActive())return;
+        FinishCalibration();
         if(menuSince==0)menuSince=world.Now;
         if(world.Now-menuSince<4)return;
         if(world.Now>=next){

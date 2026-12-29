@@ -10,7 +10,7 @@ namespace WintermuteCoop;
 // Each process writes only its own isolated campaign directory.
 internal sealed class Checkpoints {
     readonly string folder,root,game;
-    readonly string[] extras={"delivered.json","unlocked.json","quest.json"};
+    readonly string[] extras={"delivered.json","unlocked.json","quest.json","doors.json"};
     public Checkpoints(string character){
         game=Path.GetFullPath(character);
         root=Directory.GetParent(game).FullName;
@@ -58,7 +58,7 @@ internal sealed class Checkpoints {
         foreach(var name in Names()){
             var target=Target(name);
             if(!hashes.ContainsKey(name)){
-                File.WriteAllText(target+".restore","[]");
+                File.WriteAllText(target+".restore",name=="doors.json"?"{}":"[]");
             }else File.Copy(Path.Combine(Dir(id),name),target+".restore",true);
         }
         foreach(var name in Names())File.Move(Target(name)+".restore",Target(name),true);

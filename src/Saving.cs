@@ -48,6 +48,9 @@ public sealed partial class Mod {
         if(SaveGameSystem.IsAsyncSavePending("story1"))throw new IOException("Reload blocked by incomplete save");
         checkpoints.Restore(id);
         delivered.Clear();delivered.UnionWith(JsonSerializer.Deserialize<string[]>(File.ReadAllText(receipt)));
+#if wintermute
+        ClearDoors();
+#endif
         world.Restore();
         #if wintermute
         restoredAt=world.Now;
@@ -81,7 +84,7 @@ public sealed partial class Mod {
             }
             return;
         }
-        if(world.Now-saveStarted>15){
+        if(world.Now-saveStarted>45){
             if(world.Host)world.Signal("abort",saving);
             Log("Checkpoint incomplete. Previous save retained.");saving=null;stableSince=0;return;
         }

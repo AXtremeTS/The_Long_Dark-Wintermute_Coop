@@ -2,7 +2,7 @@
 
 **Experimental Windows preview for the opening of Episode 1.** Start a fresh story with one or two friends on a trusted LAN. This is a community extension built around [13bit Multiplayer](https://github.com/13bitdev/13bit-Multiplayer). It does not use SkyCoop.
 
-[**Download Installer.exe for Windows**](https://github.com/AXtremeTS/The_Long_Dark-Wintermute_Coop/releases/latest/download/Installer.exe) · [Release notes](https://github.com/AXtremeTS/The_Long_Dark-Wintermute_Coop/releases/tag/v0.2.1)
+[**Download Installer.exe for Windows**](https://github.com/AXtremeTS/The_Long_Dark-Wintermute_Coop/releases/latest/download/Installer.exe) · [Release notes](https://github.com/AXtremeTS/The_Long_Dark-Wintermute_Coop/releases/tag/v0.2.2)
 
 ## Install on each PC
 
@@ -11,7 +11,7 @@
 3. Allow time for the first launch. Setup downloads the pinned 13bit 1.2.0 Windows package containing MelonLoader 0.7.3 and a private Microsoft .NET 6.0.36 runtime. It checks file hashes. MelonLoader downloads its own generation dependencies on first launch. No developer SDK or manual DLL copying is needed for players.
 4. After installation the Host and Join window opens. For future sessions, double-click **`tld_Coop.exe`** beside `tld.exe` in the main game folder. It uses the icon from your own game. You can launch it from a desktop shortcut without a command prompt.
 
-Already using 0.2.0? Close the launcher and game, then run **Installer.exe** again in the same game folder. It adds the launcher and reuses your existing co-op client and campaigns.
+**Update everyone to 0.2.2 before hosting.** Close the launcher and game, then run the new **Installer.exe** again in the same game folder on each PC. It updates the mod and launcher in place, retaining the existing client folder and test saves. Older clients use a different network version.
 
 The installer is unsigned. Compare its SHA-256 with the release checksum. The original game files, 13bit, MelonLoader and runtime are not included in this repository or redistributed in the installer. The downloads remain subject to their authors' terms. This project is independent of Hinterland and 13bit.
 
@@ -30,6 +30,8 @@ If a client leaves during loading, the group should exit and start a fresh room.
 
 - **Use disposable campaigns only.** The test covers the opening through the hangar. No supported resume menu, full Episode 1 playthrough or playable Episodes 2–5 are included.
 - Players have distinct local character saves. The host can request a group checkpoint with **F6** during stable free movement. Check that every client's log contains the same committed checkpoint ID. Interrupted saves, reconnects and recovery across devices are unfinished.
+- The lobby skips the first-run day/night brightness comparison on isolated profiles. This keeps the comparison out of the intro. The clients keep running when you switch windows.
+- Opening and closing ordinary doors is shared separately from unlocking. The host relays changes for active doors in the same scene. The opening hangar office doors use the game's own animations. Scene transitions, scripted barriers, containers and safes are outside this feature.
 - Prybar unlocks are tracked separately from tool ownership. Tests cover a game lock fixture and competing unlock requests. Real doors throughout the campaign still need testing.
 - The host starts supported NPC conversations and picks dialogue choices. The gathering radius is eight metres. Escape cancels a pending interaction. Only some unique mission props are synchronized. Missions, ordinary loot, containers, time, wildlife, fires and dropped items can diverge.
 - Ordinary knockdowns after a checkpoint have a 250-second rescue window. Hold **R** for six seconds within three metres with two dressings and one painkiller. Hold **K** for three seconds to give up and trigger a group reload. Successful medical rescue and scripted deaths are still experimental.
@@ -53,4 +55,4 @@ Clone into a directory named `WintermuteCoop` directly under the game folder. Th
 
 Use **Play Episode 1 Lab.cmd** for two local windows in the source checkout. Switch between them to click Ready in each window. The first window hosts. For three windows use `.\tools\Start-Lab.ps1 -Play -Count 3`. The separate Episode 5 compatibility check requires `.\tools\Prepare.ps1 -AllBuilds` followed by `.\tools\Start-Lab.ps1 -Smoke -Count 2 -Build episode5`.
 
-The story smoke test uses disposable profiles, auto-readies test clients, delays a guest's buffering report, seeks past part of the opening titles and exercises a host-only prybar, a knockdown and a group restore. Those test actions are disabled in the player launcher. No saved campaigns or generated bindings belong in Git.
+The story smoke test uses disposable profiles, auto-readies test clients, delays a guest's buffering report, seeks past part of the opening titles and exercises opening and closing a hangar door, a host-only prybar, a knockdown and a group restore. Those test actions are disabled in the player launcher. No saved campaigns or generated bindings belong in Git.

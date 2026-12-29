@@ -57,6 +57,22 @@ class Loopback {
     Until(()=>y.Others.ContainsKey(x.Id));
     x.Move(new Pose("Interior",4,5,6,75,true,false,13));
     Until(()=>y.Others[x.Id].Scene=="Interior");
+    const string room="Hangar/office";
+    h.ResolveDoor=(peer,key,open)=>key==room ? open : null;
+    x.SetDoor("other-scene",true);
+    x.SetDoor(room,true);
+    Until(()=>y.Doors.TryGetValue(room,out bool open)&&open&&x.Doors.ContainsKey(room));
+    if(h.Doors.Count!=1||h.Open(room))throw new Exception("Unexpected door or lock state");
+    y.SetDoor(room,false);
+    Until(()=>!x.Doors[room]&&!y.Doors[room]);
+    h.SetDoor(room,true);
+    Until(()=>x.Doors[room]&&y.Doors[room]);
+    h.ResolveDoor=(peer,key,open)=>true;
+    int corrections=0;
+    x.DoorChanged+=(key,open)=>{if(key==room&&open)corrections++;};
+    x.SetDoor(room,false);Until(()=>corrections>0);
+    if(!h.Doors[room]||!y.Doors[room])throw new Exception("Invalid door change");
+    Console.WriteLine("PASS door open, close, rejection, independent lock state");
     x.Collect("quest-a");y.Collect("quest-a");
     Until(()=>System.Linq.Enumerable.Contains(x.Quest,"quest-a")&&System.Linq.Enumerable.Contains(y.Quest,"quest-a"));
     if(System.Linq.Enumerable.Count(h.Quest)!=1)throw new Exception("Duplicate quest");
@@ -66,8 +82,12 @@ class Loopback {
     var save=new Checkpoints(Path.Combine(root,"character"));
     var id=Guid.NewGuid().ToString("N");
     save.Stage(id);save.Commit(id);
+    h.SetDoor(room,false);
+    Until(()=>!x.Doors[room]);
     File.WriteAllText(native,"changed");
     save.Restore(save.Current);
+    h.Restore();Until(()=>x.Doors[room]&&y.Doors[room]);
+    if(!h.Doors[room])throw new Exception("Door checkpoint failed");
     if(File.ReadAllText(native)!="character-a")throw new Exception("Did not restore save");
     File.WriteAllText(Path.Combine(root,"Checkpoints",id,"story1"),"corrupt");
     try{save.Restore(id);throw new Exception("Accepted corrupt save");}catch(InvalidDataException){}
@@ -81,7 +101,7 @@ class Loopback {
     using var fresh=new World(reconnect,false,root+"/b",Console.WriteLine);
     reconnect.Join("127.0.0.1",31855);
     Until(()=>{fresh.Poll();return fresh.Connected;});
-    if(!fresh.Open("door")||!fresh.Open("other")||!System.Linq.Enumerable.Contains(fresh.Quest,"quest-a"))
+    if(!fresh.Doors[room]||!fresh.Open("door")||!fresh.Open("other")||!System.Linq.Enumerable.Contains(fresh.Quest,"quest-a"))
         throw new Exception("Incomplete reconnect snapshot");
     Console.WriteLine("PASS late peer received shared unlock and quest state");
     Console.WriteLine("PASS contested unlock, cancellation, duplicate, companion, persistence, pose forwarding");
