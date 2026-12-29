@@ -25,6 +25,13 @@ public sealed class Session : IDisposable {
     public bool Connected => Id>=0;
     public void Poll()=>poll.Invoke(inner,null);
     public void Dispose()=>session.GetMethod("Stop",F).Invoke(inner,null);
+    // Require a full decimal IPv4 address. TryParse alone also accepts
+    // shortened, octal and hexadecimal addresses.
+    public static bool ValidAddress(string value){
+        if(!System.Net.IPAddress.TryParse(value,out var ip)||ip.ToString()!=value)return false;
+        var bytes=ip.GetAddressBytes();
+        return bytes.Length==4 && bytes[0]>0 && bytes[0]<224;
+    }
     public bool Host(int port)=>(bool)session.GetMethod("StartHost",F).Invoke(inner,new object[]{port});
     public void Join(string address,int port)=>session.GetMethod("Connect",F).Invoke(inner,new object[]{address,port});
     static Delegate Adapt(Type type,Action<object[]> call){

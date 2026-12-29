@@ -15,7 +15,9 @@ if($Play -and $Story){throw "Use -Story only for smoke tests"}
 if($Play -and $Count -lt 2){throw 'Specify -Count 2 or -Count 3'}
 if($Seat -ge 0 -and (!$Play -or $Seat -ge $Count)){throw 'Seat requires -Play and must be less than the number of players'}
 if($Seat -gt 0 -and $Campaign -eq [Guid]::Empty){throw 'Supply the host campaign ID using -Campaign'}
-if($Seat -gt 0 -and $Address -notmatch '^(127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2[0-9]|3[01])\.\d+\.\d+)$'){throw 'Use the host LAN IP address'}
+$ip=$null
+if(![Net.IPAddress]::TryParse($Address,[ref]$ip) -or $ip.AddressFamily -ne 'InterNetwork' -or
+    $ip.ToString() -ne $Address -or $ip.GetAddressBytes()[0] -notin (1..223)){throw 'Use the host LAN or VPN IPv4 address without a port.'}
 if($Resume -and $Campaign -eq [Guid]::Empty){throw "Supply -Campaign to resume"}
 if($Campaign -eq [Guid]::Empty){$Campaign=[Guid]::NewGuid()}
 $env:WMC_RESUME=$null

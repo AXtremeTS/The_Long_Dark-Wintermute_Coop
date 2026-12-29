@@ -4,6 +4,11 @@ using System.IO;
 using WintermuteCoop;
 class Loopback {
  static void Main(){
+    foreach(string ip in new[]{"26.1.2.3","10.0.0.7","192.168.0.1","127.0.0.1","100.64.1.2","172.16.5.4"})
+        if(!Session.ValidAddress(ip))throw new Exception("Rejected address "+ip);
+    foreach(string ip in new[]{"","0.0.0.0","::1","localhost","26.1.2","26.1.2.256","26.1.2.3:31854","1.2.3.4|2","224.0.0.1","255.255.255.255","127.01.0.1"})
+        if(Session.ValidAddress(ip))throw new Exception("Accepted invalid address "+ip);
+    Console.WriteLine("PASS manual IPv4 addresses for LAN and VPN rooms");
     Session Make(string name)=>new Session("../Mods/TLDMultiplayer.dll","test",name,Console.WriteLine);
     using var host=Make("Host"); using var one=Make("One"); using var two=Make("Two");
     if(!host.Host(31853))throw new Exception("Port busy");

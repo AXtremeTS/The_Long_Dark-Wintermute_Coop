@@ -10,7 +10,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UObject=UnityEngine.Object;
 using Lock=Il2Cpp.Lock;
-[assembly:MelonInfo(typeof(WintermuteCoop.Mod),"Wintermute Co-op Lab","0.3.0","WintermuteCoop")]
+[assembly:MelonInfo(typeof(WintermuteCoop.Mod),"Wintermute Co-op Lab","0.3.1","WintermuteCoop")]
 [assembly:MelonGame("Hinterland","TheLongDark")]
 namespace WintermuteCoop;
 

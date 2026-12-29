@@ -18,14 +18,14 @@ public sealed partial class Mod {
     int size=2,first;
     bool frontReady,enterRoom;
     Font gameFont;
-    static bool Private(string value){
+    static bool DefaultLanAddress(string value){
         if(!IPAddress.TryParse(value,out var ip))return false;
         var b=ip.GetAddressBytes();
         return b.Length==4&&(b[0]==10||b[0]==127||b[0]==192&&b[1]==168||b[0]==172&&b[1]>=16&&b[1]<=31);
     }
     static string LanAddress(){
         try{
-            return Dns.GetHostAddresses(Dns.GetHostName()).Select(a=>a.ToString()).FirstOrDefault(a=>Private(a)&&!a.StartsWith("127."))??"127.0.0.1";
+            return Dns.GetHostAddresses(Dns.GetHostName()).Select(a=>a.ToString()).FirstOrDefault(a=>DefaultLanAddress(a)&&!a.StartsWith("127."))??"127.0.0.1";
         }catch{return "127.0.0.1";}
     }
     void BindMenu(){
@@ -70,10 +70,13 @@ public sealed partial class Mod {
             bool host=page!=Page.Join;
             string id=selected?.Campaign??(smoke?Env("CAMPAIGN"):Guid.NewGuid().ToString("N"));
             string checkpoint=selected?.Id;
-            string ip=localIp;
-            if(!host){
+            string ip=localIp.Trim();
+            if(host){
+                if(!Session.ValidAddress(ip))throw new InvalidDataException("Enter your LAN or VPN IPv4 address without a port.");
+                localIp=ip;
+            }else{
                 var parts=invite.Trim().Split('|');
-                if(parts.Length<3 || parts.Length>4 || !Private(parts[0]) ||
+                if(parts.Length<3 || parts.Length>4 || !Session.ValidAddress(parts[0]) ||
                    !int.TryParse(parts[1],out size)||size<2||size>3||
                    !Guid.TryParseExact(parts[2],"N",out _)||
                    parts.Length==4&&!Guid.TryParseExact(parts[3],"N",out _))
@@ -117,7 +120,7 @@ public sealed partial class Mod {
     }
     string Paste(string original){
         try{return GUIUtility.systemCopyBuffer??original;}
-        catch(Exception){notice="Clipboard unavailable. Type the room code.";return original;}
+        catch(Exception){notice="Clipboard unavailable. Type the value instead.";return original;}
     }
     int focus;
     bool replace;
@@ -179,7 +182,7 @@ public sealed partial class Mod {
             if(Button(0,205,399,"LOAD GAME")){first=0;page=Page.Load;}
             if(Button(0,249,399,"JOIN GAME")){selected=null;page=Page.Join;}
             if(Button(0,330,399,"QUIT"))Application.Quit();
-            Text(0,432,"TRUSTED LAN     /     2–3 PLAYERS     /     0.3.0",14,410,true);
+            Text(0,432,"LAN OR VPN     /     2–3 PLAYERS     /     0.3.1",14,410,true);
         }else if(page==Page.Load){
             if(records.Count==0)Text(0,127,"No committed host saves on this PC.",17);
             for(int i=0;i<6&&i+first<records.Count;i++){
@@ -190,16 +193,17 @@ public sealed partial class Mod {
             if(Button(0,354,190,"PREVIOUS",first>0))first-=6;
             if(Button(203,354,195,"NEXT",first+6<records.Count))first+=6;
         }else{
-            Text(0,110,"PLAYER NAME",15,400,true);
-            nick=Field(141,nick,22);
+            Text(0,96,"PLAYER NAME",15,400,true);
+            nick=Field(123,nick,22);
             if(page==Page.Join){
                 Text(0,195,"ROOM CODE",15,400,true);
                 invite=Field(225,invite,110);
                 if(Button(0,266,399,"PASTE CODE"))invite=Paste(invite);
             }else{
-                Text(0,193,selected==null?"GROUP SIZE":selected.Scene+"   /   "+selected.Time.ToLocalTime().ToString("dd MMM yyyy  HH:mm"),16,400,true);
-                if(Button(0,225,398,size+" PLAYERS"+(selected==null?"     >":""),selected==null||selected.Scene=="Legacy save"))size=size==2?3:2;
-                Text(0,271,"Host address    "+localIp,16,400,true);
+                Text(0,166,selected==null?"GROUP SIZE":selected.Scene+"   /   "+selected.Time.ToLocalTime().ToString("dd MMM yyyy  HH:mm"),16,400,true);
+                if(Button(0,193,398,size+" PLAYERS"+(selected==null?"     >":""),selected==null||selected.Scene=="Legacy save"))size=size==2?3:2;
+                Text(0,238,"HOST IP    /    LAN OR VPN",15,400,true);
+                localIp=Field(265,localIp,40);
             }
             if(Button(0,315,398,page==Page.Join?"JOIN":"HOST GAME",net==null))enterRoom=true;
             if(notice!="")Text(0,369,notice,14,600,true);

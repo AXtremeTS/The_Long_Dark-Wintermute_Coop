@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.Win32;
 [assembly:AssemblyTitle("WINTERMUTE Co-op Setup")]
 [assembly:AssemblyProduct("WINTERMUTE Co-op Lab")]
-[assembly:AssemblyVersion("0.3.0.0")]
+[assembly:AssemblyVersion("0.3.1.0")]
 [assembly:AssemblyCompany("AXtremeTS")]
 namespace WintermuteSetup {
 internal sealed class Window:Form {
@@ -67,7 +67,7 @@ internal sealed class Window:Form {
         return "";
     }
     Window(){
-        Text="WINTERMUTE Co-op   /   0.3.0 preview";
+        Text="WINTERMUTE Co-op   /   0.3.1 preview";
         BackColor=ink;ForeColor=Color.White;Font=new Font("Segoe UI",10);
         AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(610,515);
         MaximizeBox=false;FormBorderStyle=FormBorderStyle.FixedSingle;StartPosition=FormStartPosition.CenterScreen;

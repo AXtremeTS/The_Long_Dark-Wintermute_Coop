@@ -1,5 +1,13 @@
 # WINTERMUTE Co-op release history
 
+## 0.3.1 · 29 December 2026
+
+- Click **Host IP** to replace the detected address with your LAN or VPN IPv4 address. This works for new games, Resume and Load Game.
+- Room codes now accept Radmin VPN addresses. Guests paste the complete code as usual. Update everyone to 0.3.1.
+- Invalid addresses show an error before the lobby opens. Enter the address without a port.
+
+Two clients on one PC connected using its Radmin address and resumed the same hangar checkpoint. A connection between separate PCs remains untested.
+
 ## 0.3.0 · 29 December 2026
 
 - Open **tld_Coop.exe** directly into WINTERMUTE. The co-op menu uses the game's main menu scene and font, with custom in-game controls for hosting, joining and the ready lobby.
