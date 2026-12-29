@@ -1,0 +1,16 @@
+lab/
+out/
+*.user
+bin/
+obj/
+reports/
+*.log
+*.exe
+*.dll
+*.zip
+*.bin
+*.pdb
+*.tmp
+.vs/
+.vscode/
+Campaigns/

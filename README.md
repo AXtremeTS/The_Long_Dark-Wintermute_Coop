@@ -1,0 +1,54 @@
+# The Long Dark · WINTERMUTE Co-op
+
+**Experimental Windows preview for the opening of Episode 1.** Start a fresh story with one or two friends on a trusted LAN. This is a community extension built around [13bit Multiplayer](https://github.com/13bitdev/13bit-Multiplayer). It does not use SkyCoop.
+
+[Download the Windows installer](https://github.com/AXtremeTS/The_Long_Dark-Wintermute_Coop/releases/download/v0.2.0/WintermuteCoop-Setup.exe) · [Release notes](https://github.com/AXtremeTS/The_Long_Dark-Wintermute_Coop/releases/tag/v0.2.0)
+
+## Install on each PC
+
+1. Make sure each player has their own copy of the game with WINTERMUTE installed. This preview checks for the tested Windows x64 WINTERMUTE **2.25** executable build. The Survival version on the test installation is 2.61.
+2. Close the game. Run **WintermuteCoop-Setup.exe** from the release. Select the main game directory containing `tld_dlc\wintermute` and click **Install co-op**. Use a writable local NTFS folder.
+3. Allow time for the first launch. Setup downloads the pinned 13bit 1.2.0 Windows package containing MelonLoader 0.7.3 and a private Microsoft .NET 6.0.36 runtime. It checks file hashes. MelonLoader downloads its own generation dependencies on first launch. No developer SDK or manual DLL copying is needed for players.
+4. To play again later, run `WintermuteCoopRuntime\WintermuteCoop.exe` inside the game folder. Leave Survival and the normal story launcher unchanged.
+
+The installer is unsigned. Compare its SHA-256 with the release checksum. The original game files, 13bit, MelonLoader and runtime are not included in this repository or redistributed in the installer. The downloads remain subject to their authors' terms. This project is independent of Hinterland and 13bit.
+
+## Host and join
+
+1. The host enters a name, chooses **2 or 3 players** including the host, clicks **Copy code**, shares it privately, and selects **Host**.
+2. Each guest chooses a name, pastes the entire code and selects **Join**. The host should enter the lobby first. Use the same release on every PC.
+3. Everyone, **including the host**, clicks **Ready** in the game. Players can click **Unready** before launch. Only the host can click **Start game**, and that button remains disabled until the entire group is present and ready.
+4. A black loading screen covers the transition. Each client waits for its local intro video to buffer. After all clients report readiness, the host schedules a common playback time. The intro runs locally on every PC. Teammates remain hidden through the opening's temporary camera and control changes until the hangar.
+
+The room code contains the host's LAN IPv4 address, player count and a fresh campaign ID. If the wrong network adapter is selected, replace just the IP before sharing. Use UDP 31854 on a trusted private network. No authentication, encryption, internet relay or public hosting support is provided. Do not port-forward this test build. Separate physical PCs have not been verified.
+
+If a client leaves during loading, the group should exit and start a fresh room. A failed intro load times out after two minutes. For installation issues check `WintermuteCoopRuntime\client-0.2.0\MelonLoader\Latest.log` and `client.log` inside that client folder. Redact addresses, player names and personal paths before sharing logs.
+
+## What works and what needs testing
+
+- **Use disposable campaigns only.** The test covers the opening through the hangar. No supported resume menu, full Episode 1 playthrough or playable Episodes 2–5 are included.
+- Players have distinct local character saves. The host can request a group checkpoint with **F6** during stable free movement. Check that every client's log contains the same committed checkpoint ID. Interrupted saves, reconnects and recovery across devices are unfinished.
+- Prybar unlocks are tracked separately from tool ownership. Tests cover a game lock fixture and competing unlock requests. Real doors throughout the campaign still need testing.
+- The host starts supported NPC conversations and picks dialogue choices. The gathering radius is eight metres. Escape cancels a pending interaction. Only some unique mission props are synchronized. Missions, ordinary loot, containers, time, wildlife, fires and dropped items can diverge.
+- Ordinary knockdowns after a checkpoint have a 250-second rescue window. Hold **R** for six seconds within three metres with two dressings and one painkiller. Hold **K** for three seconds to give up and trigger a group reload. Successful medical rescue and scripted deaths are still experimental.
+- The current character uses the base 13bit model with movement and crouch support. Full equipment, voice, combat and animation replication are incomplete. Later cinematic timing and clipping are unverified.
+
+### Isolation
+
+Setup creates a dedicated client folder with a directory junction to the existing WINTERMUTE data. **Do not edit or delete files inside the linked tld_Data folder.** Co-op test saves are inside the installed client's Campaigns folder. Running the original game normally does not load this extension.
+
+## Developer workflow
+
+Clone into a directory named `WintermuteCoop` directly under the game folder. The separate source build workflow expects Windows PowerShell, the .NET 10 SDK, the .NET 6 runtime, .NET Framework 4.8 and the matching original 13bit and MelonLoader installation with its generation cache. Player setup above does not require these developer tools.
+
+```powershell
+.\tools\Prepare.ps1
+.\tools\Test.ps1
+.\tools\Installer.ps1
+.\tools\Start-Lab.ps1 -Smoke -Count 3
+.\tools\Start-Lab.ps1 -Smoke -Story -Count 2
+```
+
+Use **Play Episode 1 Lab.cmd** for two local windows in the source checkout. Switch between them to click Ready in each window. The first window hosts. For three windows use `.\tools\Start-Lab.ps1 -Play -Count 3`. The separate Episode 5 compatibility check requires `.\tools\Prepare.ps1 -AllBuilds` followed by `.\tools\Start-Lab.ps1 -Smoke -Count 2 -Build episode5`.
+
+The story smoke test uses disposable profiles, auto-readies test clients, delays a guest's buffering report, seeks past part of the opening titles and exercises a host-only prybar, a knockdown and a group restore. Those test actions are disabled in the player launcher. No saved campaigns or generated bindings belong in Git.
