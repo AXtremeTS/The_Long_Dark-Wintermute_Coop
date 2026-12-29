@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.Win32;
 [assembly:AssemblyTitle("WINTERMUTE Co-op Setup")]
 [assembly:AssemblyProduct("WINTERMUTE Co-op Lab")]
-[assembly:AssemblyVersion("0.2.0.0")]
+[assembly:AssemblyVersion("0.2.1.0")]
 [assembly:AssemblyCompany("AXtremeTS")]
 namespace WintermuteSetup {
 internal sealed class Window:Form {
@@ -25,6 +25,13 @@ internal sealed class Window:Form {
             if(args.Length==2 && args[0]=="--test-install"){
                 string path=Path.GetFullPath(args[1]);
                 Install.Run(path,Console.WriteLine);
+                var launch=new System.Diagnostics.ProcessStartInfo(Path.Combine(path,LauncherIcon.Filename),"--test-launcher"){
+                    UseShellExecute=false,WorkingDirectory=Path.GetTempPath(),CreateNoWindow=true
+                };
+                using(var p=System.Diagnostics.Process.Start(launch)){
+                    if(!p.WaitForExit(30000)){p.Kill();return 6;}
+                    if(p.ExitCode!=0)return 5;
+                }
                 var client=Install.Client(path);
                 foreach(string marker in new[]{"ready.txt","stop.txt"}){
                     string file=Path.Combine(client,marker);
@@ -43,6 +50,12 @@ internal sealed class Window:Form {
             }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            if(args.Length==1&&args[0]=="--test-launcher"){
+                using(var w=new Window()){
+                    var buttons=w.Controls.OfType<Button>().Select(b=>b.Text).ToArray();
+                    return buttons.Contains("Host")&&buttons.Contains("Join")&&w.code.Text.Length>32?0:5;
+                }
+            }
             Application.Run(new Window());return 0;
         }catch(Exception e){
             if(args.Length==0)MessageBox.Show(e.Message,"WINTERMUTE Co-op");
@@ -53,18 +66,21 @@ internal sealed class Window:Form {
     static string FindGame(){
         string here=AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
         string steam=(string)Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam","SteamPath","");
-        foreach(var p in new[]{Path.GetDirectoryName(here),here,Environment.CurrentDirectory,
+        foreach(var p in new[]{here,Path.GetDirectoryName(here),Environment.CurrentDirectory,
             Path.Combine(steam??"","steamapps","common","TheLongDark"),@"C:\Games\TheLongDark"})
             if(Install.Valid(p))return Path.GetFullPath(p);
         return "";
     }
     Window(){
-        Text="WINTERMUTE Co-op   /   0.2.0 preview";
+        Text="WINTERMUTE Co-op   /   0.2.1 preview";
         BackColor=ink;ForeColor=Color.White;Font=new Font("Segoe UI",10);
         AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(610,515);
         MaximizeBox=false;FormBorderStyle=FormBorderStyle.FixedSingle;StartPosition=FormStartPosition.CenterScreen;
         game=FindGame();
-        if(Install.Installed(game)&&String.Equals(Application.ExecutablePath,Path.Combine(Install.Root(game),"WintermuteCoop.exe"),StringComparison.OrdinalIgnoreCase))Lobby();
+        if(Install.Installed(game)&&String.Equals(Application.ExecutablePath,Path.Combine(game,LauncherIcon.Filename),StringComparison.OrdinalIgnoreCase)){
+            Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            Lobby();
+        }
         else Setup();
     }
     Label TextAt(string text,int y,int height,int size){
@@ -131,7 +147,7 @@ internal sealed class Window:Form {
         ActionButton("Host",205,284,180,delegate{Launch(true);});
         ActionButton("Join",396,284,184,delegate{Launch(false);});
         status=TextAt("Click Ready in the game lobby. Only the host can start. First launch may take several minutes to prepare.",354,76,10);
-        TextAt("Launch again from the game's WintermuteCoopRuntime folder.",448,55,10);
+        TextAt("Next time, open tld_Coop.exe beside tld.exe.",448,55,10);
     }
     void Launch(bool host){
         try{

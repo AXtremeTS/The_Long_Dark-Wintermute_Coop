@@ -2,14 +2,16 @@
 
 **Experimental Windows preview for the opening of Episode 1.** Start a fresh story with one or two friends on a trusted LAN. This is a community extension built around [13bit Multiplayer](https://github.com/13bitdev/13bit-Multiplayer). It does not use SkyCoop.
 
-[Download the Windows installer](https://github.com/AXtremeTS/The_Long_Dark-Wintermute_Coop/releases/download/v0.2.0/WintermuteCoop-Setup.exe) · [Release notes](https://github.com/AXtremeTS/The_Long_Dark-Wintermute_Coop/releases/tag/v0.2.0)
+[**Download Installer.exe for Windows**](https://github.com/AXtremeTS/The_Long_Dark-Wintermute_Coop/releases/latest/download/Installer.exe) · [Release notes](https://github.com/AXtremeTS/The_Long_Dark-Wintermute_Coop/releases/tag/v0.2.1)
 
 ## Install on each PC
 
 1. Make sure each player has their own copy of the game with WINTERMUTE installed. This preview checks for the tested Windows x64 WINTERMUTE **2.25** executable build. The Survival version on the test installation is 2.61.
-2. Close the game. Run **WintermuteCoop-Setup.exe** from the release. Select the main game directory containing `tld_dlc\wintermute` and click **Install co-op**. Use a writable local NTFS folder.
+2. Close the game. Run **Installer.exe** from the release. Select the main game directory containing `tld_dlc\wintermute` and click **Install co-op**. Use a writable local NTFS folder.
 3. Allow time for the first launch. Setup downloads the pinned 13bit 1.2.0 Windows package containing MelonLoader 0.7.3 and a private Microsoft .NET 6.0.36 runtime. It checks file hashes. MelonLoader downloads its own generation dependencies on first launch. No developer SDK or manual DLL copying is needed for players.
-4. To play again later, run `WintermuteCoopRuntime\WintermuteCoop.exe` inside the game folder. Leave Survival and the normal story launcher unchanged.
+4. After installation the Host and Join window opens. For future sessions, double-click **`tld_Coop.exe`** beside `tld.exe` in the main game folder. It uses the icon from your own game. You can launch it from a desktop shortcut without a command prompt.
+
+Already using 0.2.0? Close the launcher and game, then run **Installer.exe** again in the same game folder. It adds the launcher and reuses your existing co-op client and campaigns.
 
 The installer is unsigned. Compare its SHA-256 with the release checksum. The original game files, 13bit, MelonLoader and runtime are not included in this repository or redistributed in the installer. The downloads remain subject to their authors' terms. This project is independent of Hinterland and 13bit.
 

@@ -10,7 +10,7 @@ using System.Text;
 
 namespace WintermuteSetup {
 internal static class Install {
-    public const string Version="0.2.0";
+    const string ClientVersion="0.2.0";
     public const string Folder="WintermuteCoopRuntime";
     const string Build="52DA21CA34D91FD729C75DB5DE9E8C680979C0A962A2AC1AFEF3FE6B259A5B43";
     const string Url="https://github.com/13bitdev/13bit-Multiplayer/releases/download/v1.2.0/13bit-Multiplayer-package-windows-x64.";
@@ -33,7 +33,7 @@ internal static class Install {
             try{Verify(path,hash);return path;}catch(InvalidDataException){}
         }
         using(var web=new WebClient()){
-            web.Headers[HttpRequestHeader.UserAgent]="WintermuteCoopSetup/"+Version;
+            web.Headers[HttpRequestHeader.UserAgent]="WintermuteCoopSetup/"+Assembly.GetExecutingAssembly().GetName().Version;
             web.DownloadFile(url,path+".part");
         }
         Verify(path+".part",hash);
@@ -47,7 +47,7 @@ internal static class Install {
         if(!Valid(game))throw new IOException("Select The Long Dark folder containing tld_dlc\\wintermute.");
         Verify(Path.Combine(Dlc(game),"GameAssembly.dll"),Build);
     }
-    public static string Client(string game){return Path.Combine(Root(game),"client-"+Version);}
+    public static string Client(string game){return Path.Combine(Root(game),"client-"+ClientVersion);}
     public static bool Installed(string game){
         return Valid(game)&&File.Exists(Path.Combine(Client(game),"installed"))&&File.Exists(Path.Combine(Client(game),"Mods","WintermuteCoop.dll"));
     }
@@ -101,11 +101,9 @@ internal static class Install {
         using(var payload=Assembly.GetExecutingAssembly().GetManifestResourceStream("WintermuteCoop.dll"))
         using(var stream=File.Create(mod+".new"))payload.CopyTo(stream);
         Replace(mod+".new",mod);
-        var exe=Path.Combine(root,"WintermuteCoop.exe");
-        if(!String.Equals(exe,Assembly.GetExecutingAssembly().Location,StringComparison.OrdinalIgnoreCase)){
-            File.Copy(Assembly.GetExecutingAssembly().Location,exe+".new",true);Replace(exe+".new",exe);
-        }
-        File.WriteAllText(Path.Combine(dst,"installed"),Version);
+        report("Creating tld_Coop.exe with your game icon");
+        LauncherIcon.Create(game);
+        File.WriteAllText(Path.Combine(dst,"installed"),ClientVersion);
         report("Installed. First launch builds local game bindings.");
     }
     public static Process Start(string game,bool host,string address,int count,Guid room,string player,bool test){
